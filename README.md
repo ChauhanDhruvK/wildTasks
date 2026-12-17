@@ -2,19 +2,19 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 3 — repositories and CRUD
+## Phase 4 — project management API
 
-The backend now provides four repositories for internal use. The default is **read-only**. The existing home page, `GET /api/health` and `GET /api/health/database` remain independent of repository writes. No entity routes or frontend features were added.
+The local backend supports project CRUD, search, status filtering, sorting and pagination. It uses the existing Google Sheets repositories in **read-only mode by default**. The home page and both health routes are unchanged. Authentication and authorization are planned for Phase 14. **Keep the API on loopback and use a separate spreadsheet for manual write tests.**
 
-The user verified the Phase 2 connection and header checks on Windows. The Phase 3 Cloud tests use offline data. See the [Phase 1 report](docs/phase-01-report.md), [Phase 2 report](docs/phase-02-report.md) and [Phase 3 report](docs/phase-03-report.md) for the separate results.
+The user verified Phase 3 read-only connectivity, all four schemas and repository reads on Windows. Live writes remain unverified. See the [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md) and [Phase 4](docs/phase-04-report.md) reports for results by environment.
 
 ## Technology and architecture
 
 - **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router, Axios, and Lucide React are installed.
-- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware and the health route. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
+- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
 - **Data layer** uses `googleapis` with GoogleAuth, a lazy, cached service account client and a scope selected by access mode. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
-The backend follows layered architecture. Future services can depend on the repository contract without handling Google clients, tab IDs or row coordinates. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
+Project routes validate inputs with Zod. Controllers pass parsed data to the project service, which handles business rules through injected project and task repositories. The service uses logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
 
 ## Installation
 
@@ -101,6 +101,48 @@ Tests use mocks. The separate `db:check` command requests live metadata and the 
 
 With the backend running, open <http://127.0.0.1:5000/api/health/database>. HTTP 200 confirms connectivity and matching headers. HTTP 503 with `connected: false` indicates an unavailable database. HTTP 503 with `connected: true` indicates missing tabs or mismatched headers. The application endpoint at <http://127.0.0.1:5000/api/health> stays independent.
 
+## Project REST API
+
+Use `http://127.0.0.1:5000` locally. The [Windows and Postman guide](docs/project-api-testing.md) explains how to import the [Phase 4 collection](docs/postman/wildTasks-phase-04.postman_collection.json), verify reads and safely exercise writes on a separate test spreadsheet.
+
+| Method and path | Success | Behavior |
+| --- | --- | --- |
+| `GET /api/projects` | 200 | Returns `data.items` and `data.pagination`, including empty results |
+| `GET /api/projects/:id` | 200 | Retrieves a single project by UUID |
+| `POST /api/projects` | 201 | Creates a project with a repository-generated UUID |
+| `PUT /api/projects/:id` | 200 | Applies a nonempty partial update and preserves omitted fields |
+| `DELETE /api/projects/:id` | 200 | Returns `data: { id, deleted: true }` if the project exists and has no related tasks |
+
+Send JSON for creates and updates. A minimal create body looks like this.
+
+```json
+{
+  "projectName": "TEST - Forest Survey Project",
+  "startDate": "2027-01-01",
+  "endDate": "2027-01-31"
+}
+```
+
+- A project has `projectId`, `projectName`, `status`, `startDate` and `endDate`. Omit the ID from bodies. Unknown fields are rejected. Names are trimmed, must contain 1–150 characters and may repeat.
+- Status values come from the existing schema. Choose `Yet to start`, `In progress`, `Hold` or `Completed`. Only POST defaults an omitted status to `Yet to start`.
+- Both dates are required on creation. Use real calendar dates in `YYYY-MM-DD` format. The end must be on or after the start. PUT validates the final range after merging the supplied fields with the stored record.
+
+Try `GET /api/projects?search=forest&status=In%20progress&page=1&limit=10&sortBy=startDate&sortOrder=desc`. Only the list route accepts query parameters. Supply each at most once.
+
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| `search` | Case-insensitive substring of the project name | All names |
+| `status` | Exact supported status | All statuses |
+| `page` | Positive whole number | 1 |
+| `limit` | Whole number from 1 through 100 | 10 |
+| `sortBy` | `projectName`, `status`, `startDate` or `endDate` | `projectName` |
+| `sortOrder` | `asc` or `desc` | `asc` |
+
+One project scan supplies the filtered results, sorted by the requested field and then ascending UUID. Pagination includes `page`, `limit`, `totalItems` and `totalPages`. No matches means zero pages. A page past the end is empty and keeps the filtered totals.
+
+The API returns `success`, `message` and `data` on success. Project errors include a safe `code` and `message`. HTTP 400 validation failures include field errors. A missing project returns 404. Related tasks block deletion with HTTP 409 and `PROJECT_HAS_TASKS`. No tasks are deleted. Read-only or denied writes return 403. Unavailability, quota and schema failures return 503. Duplicate IDs and uncertain writes return 500. On `AMBIGUOUS_WRITE_RESULT`, check the current record state before any retry. For a lost create response, compare the test sheet with its starting state. Names alone can be ambiguous.
+
+
 ## Repository contract
 
 Use the CommonJS factory from the backend. This read example returns up to ten matching tasks.
@@ -135,10 +177,12 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 - Header names are trimmed in memory only. The mapper follows the validated column order, skips blank primary IDs before parsing and never rewrites the frequency, status or role reference rows. Missing trailing cells, zero, empty strings and supported booleans are preserved.
 - Mobile and survey numbers are strings. Store them as text in Sheets to preserve leading zeros. `userIds` occupies one cell as a JSON array of strings. An empty cell reads as `[]`. Invalid JSON is rejected.
 - Write dates as `YYYY-MM-DD`. Native Sheets dates are read as whole serial days. ISO text and unambiguous numeric calendar text are supported. Ambiguous dates and malformed numbers fail explicitly. See the [mapping guide](docs/google-sheets-setup.md#16-mapping-existing-rows).
-- `GOOGLE_SHEETS_ACCESS_MODE=readonly` is the default. Mutations fail with `DATABASE_READ_ONLY`. For authorized writes, change the service account's file permission from Viewer to Editor, set `GOOGLE_SHEETS_ACCESS_MODE=readwrite` in `backend/.env`, and restart the backend. See [access mode instructions](docs/google-sheets-setup.md#15-select-the-access-mode).
+- `GOOGLE_SHEETS_ACCESS_MODE=readonly` is the default. Mutations fail with `DATABASE_READ_ONLY`. For authorized manual tests, switch to a separate test spreadsheet, grant Editor permission on that file alone, set `GOOGLE_SHEETS_ACCESS_MODE=readwrite` in `backend/.env`, and restart the backend. See [access mode instructions](docs/google-sheets-setup.md#15-select-the-access-mode).
 - A single process queues mutations. Each operation checks the current schema and resolves physical positions afresh. Updates touch only supplied cells. Deletes recheck the current ID and refuse rows containing unmanaged values or formulas. Sheets has no full relational transactions. Other editors and processes can still change a row between the last check and the write.
 - Retryable reads have at most three attempts. Writes are sent once. If a write returns `AMBIGUOUS_WRITE_RESULT`, use `error.attemptedId` internally to re-read and reconcile before deciding whether to act. See [safe recovery](docs/google-sheets-setup.md#17-recover-from-an-uncertain-write).
 
 ## Current limitations
 
-Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command. Business rules, relationship checks, entity HTTP endpoints and user authentication remain outside this phase.
+Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command. The project service checks tasks before deleting a project. The task lookup and deletion are separate operations. Concurrent task creation, external edits or another backend instance can race with this check. The same limitation applies to reading and validating dates before an update. The local write queue cannot make these steps transactional.
+
+This phase includes only project endpoints and health checks. There are no task, user or field log APIs, application login or project management frontend pages.

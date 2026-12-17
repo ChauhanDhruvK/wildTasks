@@ -1,0 +1,363 @@
+{
+  "info": {
+    "name": "wildTasks Phase 4 — Project API",
+    "description": "Send requests individually on localhost. Only use POST, PUT and DELETE with a separate test spreadsheet. Verify the target and captured test UUID before updating or deleting. See docs/project-api-testing.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000",
+      "type": "string"
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Application Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health",
+        "description": "Checks the Express server independently of Google Sheets."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Database Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health/database",
+        "description": "Checks read-only connectivity and the four header rows."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get All Projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/projects",
+        "description": "Returns the first page. An empty list is valid."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Project [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/projects",
+        "description": "Use only after verifying a separate test spreadsheet with Editor access. Saves the generated test UUID for this collection.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"projectName\": \"TEST - Forest Survey Project\",\n  \"status\": \"Yet to start\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-01-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('projectId', '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "  const result = pm.response.json();",
+              "  pm.test('Capture only the newly created test project', function () {",
+              "    pm.expect(result.success).to.eql(true);",
+              "    pm.expect(result.data.projectName).to.eql('TEST - Forest Survey Project');",
+              "    pm.expect(result.data.projectId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);",
+              "    pm.collectionVariables.set('projectId', result.data.projectId);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Project By ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/projects/{{projectId}}",
+        "description": "Fetches the captured test project by UUID. Skip this request when there is no ID."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('projectId');",
+              "if (!id || pm.variables.get('projectId') !== id) {",
+              "  console.warn('Skipped. Use the ID captured by Create Project on the separate test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update Project [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/projects/{{projectId}}",
+        "description": "Confirm the captured UUID in the test sheet first. This partial PUT changes only the status.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"In progress\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('projectId');",
+              "if (!id || pm.variables.get('projectId') !== id) {",
+              "  console.warn('Skipped. Use the ID captured by Create Project on the separate test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search Projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/projects?search=forest",
+        "description": "Case-insensitive name search."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter Projects By Status",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/projects?status=In%20progress",
+        "description": "Exact match for In progress."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Paginate Projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/projects?page=1&limit=5&sortBy=startDate&sortOrder=desc",
+        "description": "First five matches, latest start date first."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete Project [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/projects/{{projectId}}",
+        "description": "Check the UUID against the test row you just created. Delete only that row from the separate test spreadsheet."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('projectId');",
+              "if (!id || pm.variables.get('projectId') !== id) {",
+              "  console.warn('Skipped. Use the ID captured by Create Project on the separate test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const result = pm.response.json();",
+              "  if (result.success && result.data.deleted && result.data.id === pm.collectionVariables.get('projectId')) {",
+              "    pm.collectionVariables.set('projectId', '');",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid Project Validation Example [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/projects",
+        "description": "Test spreadsheet only. A blank name and an invalid date should return HTTP 400 without creating a row.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"projectName\": \"   \",\n  \"startDate\": \"2027-02-29\",\n  \"endDate\": \"2027-01-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test('Validation failed safely', function () {",
+              "  pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

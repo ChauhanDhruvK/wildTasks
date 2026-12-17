@@ -229,3 +229,18 @@ wildTasks/
 ## 22. Recommended next phase
 
 Confirm read-only record counts against the Windows setup. For a separately requested Phase 4, consider business validation and relationship checks above the repositories, tested with the in-memory adapter. Phase 4 has not started.
+
+## Subsequent verification — user-reported Windows results
+
+After the original Cloud run, the user reported that all **63 of 63** backend tests passed in Windows VS Code in approximately 4.92 seconds. There were zero failures and zero skipped tests.
+
+The user also reported successful live read-only Google Sheets connectivity and schema validation with `npm run db:check --prefix backend`. The separate `npm run db:repositories --prefix backend` check succeeded locally.
+
+| Tab | Numeric tab ID | Schema | Valid application records | Blank IDs returned |
+| --- | ---: | --- | ---: | ---: |
+| projects | 0 | OK | 0 | 0 |
+| tasks | 578094871 | OK | 0 | 0 |
+| users | 926897379 | OK | 0 | 0 |
+| log | 2123711980 | OK | 0 | 0 |
+
+Those counts were expected for a spreadsheet containing headers and reference rows without application records. The Windows results supplement the original Codex Cloud results above. **Actual spreadsheet writes remain unverified.**

@@ -6,6 +6,7 @@ function health(req, res) {
 }
 
 async function databaseHealth(req, res) {
+  res.locals.databaseHealth = true;
   res.set('Cache-Control', 'no-store');
   const { provider, connected, schemaValid, sheets } = await database.checkConnection();
 

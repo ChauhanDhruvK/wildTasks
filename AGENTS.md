@@ -26,3 +26,13 @@
 - Use RAW inputs with INSERT_ROWS for appends. Limit patches to supplied cells. Never delete headers, references or rows with unmanaged values. Do not cascade deletes.
 - Serialize mutations locally. This queue cannot protect against external edits or other processes. Apply bounded backoff only to reads. Reconcile `AMBIGUOUS_WRITE_RESULT` by primary ID before any further write.
 - Run `npm run db:repositories --prefix backend` separately from the offline tests and header check. Both verification commands must stay read-only. Report counts only and keep private data out of logs.
+
+## Project API rules from Phase 4
+
+- Keep `GET /api/projects`, `GET /api/projects/:id`, `POST /api/projects`, `PUT /api/projects/:id` and `DELETE /api/projects/:id` behind the project router. Use reusable Zod middleware and `res.locals.validated` for Express 5. Reject unknown fields and query parameters. Keep controllers limited to service calls and response formatting.
+- Use `createProjectService` with injected project and task repositories. Keep the production repository factory and Sheets client lazy. Tests must explicitly inject isolated repositories or mocks. Preserve both health endpoints, the 404 response and safe centralized errors.
+- Validate UUID parameters. Trim project names to 1–150 characters and draw allowed statuses from the centralized schema. Default to `Yet to start` only on creation. Reject client IDs. Validate real ISO dates and allow equal dates. PUT is a nonempty partial update. Validate merged dates and pass only the patch to the repository.
+- Filter by case-insensitive name and exact status before paging. Default to name ascending and use ascending UUID as the final tie-breaker. Return totals from the same scan.
+- Check project existence and related tasks before deletion. Fail closed if the lookup fails. Return `PROJECT_HAS_TASKS` with HTTP 409 if tasks exist. Never cascade. These checks and writes are separate operations that can race with other writers.
+- Return only requested project fields or the documented deletion result on success. Keep error responses and logs free of records, credentials and provider details. Never replay ambiguous writes.
+- Keep the unauthenticated API on loopback until authentication and authorization are implemented in Phase 14. Use the [manual guide](docs/project-api-testing.md) and a separate test spreadsheet for any authorized manual write checks. Never run the collection against the live database.
