@@ -2,23 +2,25 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 1
+## Phase 2 — read-only Google Sheets connectivity
 
-This phase provides a temporary home page and an Express health check. Each app runs independently. The page confirms that the frontend loaded. It does not poll the API. The health check verifies the HTTP server only.
+The Phase 1 home page and Express health endpoint remain independent. Phase 2 adds a service account connection to Google Sheets API v4 and checks sheet metadata and headers for `projects`, `tasks`, `users`, and `log`. The backend starts without Google credentials. It contacts Google only when a database check is requested.
 
-Google Sheets access, data operations, user authentication, and dashboard pages are outside this phase. No Google credentials are needed. See the [Phase 1 report](docs/phase-01-report.md) for verification results.
+The integration has passed offline tests. Live connectivity requires a local key and Viewer access. See the [Phase 1 report](docs/phase-01-report.md) and [Phase 2 report](docs/phase-02-report.md).
 
 ## Technology and architecture
 
 - **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router, Axios, and Lucide React are installed.
 - **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware and the health route. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
-- **Data layer** is reserved for Google Sheets API v4. The existing entities are `projects`, `tasks`, `users`, and `log`. The `googleapis` package is installed and unused in Phase 1.
+- **Data layer** uses `googleapis` with GoogleAuth, a cached service account client and the Sheets read-only scope. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
 Future features will follow layered architecture and the repository pattern. Routes will pass requests to controllers, services will handle business rules, and repositories will handle persistence. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
 
 ## Installation
 
-Use Node.js 24 and npm 11 to match the tested setup. Run these commands from the project root. The last two commands create local configuration files only if missing.
+Use Node.js 24 and npm 11 to match the tested setup. Run the following commands from the project root. The copy commands preserve existing local settings.
+
+**Linux**
 
 ```sh
 npm ci --prefix frontend
@@ -27,7 +29,16 @@ test -f frontend/.env || cp frontend/.env.example frontend/.env
 test -f backend/.env || cp backend/.env.example backend/.env
 ```
 
-The two applications have separate lockfiles. Git ignores local environment files, credentials, dependencies, and build artifacts. Do not create a credentials file for Phase 1.
+**Windows PowerShell**
+
+```powershell
+npm ci --include=dev --prefix frontend
+npm ci --include=dev --prefix backend
+if (-not (Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.env }
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+```
+
+The two applications have separate lockfiles. Git ignores local environment files, credentials, dependencies, and build artifacts.
 
 ## Run the frontend
 
@@ -58,7 +69,7 @@ npm run dev
 
 Use `npm start` to run without automatic restarts. The default listener is `127.0.0.1:5000`. Run `npm test` in `backend/` to run the HTTP tests without a separate server.
 
-Check the running server from another terminal.
+Check the running server from another terminal. On Windows PowerShell, use `curl.exe` in the command below.
 
 ```sh
 curl -i http://127.0.0.1:5000/api/health
@@ -72,3 +83,23 @@ A healthy server returns HTTP 200 with this JSON body.
   "message": "wildTasks backend is running"
 }
 ```
+
+## Configure and verify Google Sheets
+
+Follow the [Google Sheets setup guide](docs/google-sheets-setup.md) for Windows PowerShell or Linux. Enable Google Sheets API, create a service account, and share the existing wildTasks spreadsheet with that account as a **Viewer**. Store its approved JSON key privately as `backend/credentials.json`. In `backend/.env`, set `SPREADSHEET_ID` to the spreadsheet ID from its URL and `GOOGLE_APPLICATION_CREDENTIALS=./credentials.json`. Relative key paths resolve from `backend/`. Restart after changing the settings.
+
+Run the following from the project root. No running server is required for these commands.
+
+```sh
+npm test --prefix backend
+npm run build --prefix frontend
+npm run db:check --prefix backend
+```
+
+Tests use mocks. The separate `db:check` command requests live metadata and the first row of each expected tab. Exit code 0 means all four schemas matched. A nonzero exit means the check failed or could not run.
+
+With the backend running, open <http://127.0.0.1:5000/api/health/database>. HTTP 200 confirms connectivity and matching headers. HTTP 503 with `connected: false` indicates an unavailable database. HTTP 503 with `connected: true` indicates missing tabs or mismatched headers. The application endpoint at <http://127.0.0.1:5000/api/health> stays independent.
+
+## Current limitations
+
+Phase 2 checks structure only. It trims header whitespace in memory, reads no record rows, and makes no repairs or writes. There are no record repositories, login flows or new frontend pages. Future repositories must ignore and preserve blank-ID reference rows in `tasks` and `users`. Store task `userIds` as a JSON array string in one cell when serialization is introduced.
