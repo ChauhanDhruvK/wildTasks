@@ -204,3 +204,9 @@ wildTasks/
 ## 20. Recommended next phase
 
 Verify live read-only access first. In a separately requested Phase 3, introduce repositories with fixture tests for blank-ID references, type conversion and single-cell JSON arrays. Grant Editor access and request a read-write OAuth scope only when authorized write features are introduced.
+
+## Subsequent verification — user-reported Windows results
+
+After the original Phase 2 report, the user successfully ran `npm run db:check --prefix backend` on their Windows laptop. The read-only check returned `OK` for projects (ID 0), tasks (ID 578094871), users (ID 926897379) and log (ID 2123711980).
+
+The user also reported that `GET http://127.0.0.1:5000/api/health/database` returned `success: true`, `connected: true`, `schemaValid: true` and four valid sheets. These results cover live Phase 2 metadata and header checks on Windows. The original Cloud verification results above are unchanged. Phase 3 record mapping and writes were outside the scope of those checks.

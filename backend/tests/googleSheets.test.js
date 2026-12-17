@@ -79,6 +79,7 @@ test('client is lazy, retries failed initialization and reuses a read-only v4 cl
 
   const getClient = createClientProvider({
     google,
+    accessMode: 'readonly',
     loadAccount: async () => {
       if (++loads === 1) throw new DatabaseError('MISSING_CREDENTIALS');
       return {};
@@ -135,7 +136,7 @@ test('installed SDK prepares only read-only v4 GETs with the JWT transport inter
     return { data: { properties: { title: 'wildTasks' }, sheets } };
   });
 
-  const getClient = createClientProvider({ loadAccount: async () => ({}) });
+  const getClient = createClientProvider({ accessMode: 'readonly', loadAccount: async () => ({}) });
   const connection = createConnection({ spreadsheetId: 'offline-test', getClient });
   assert.equal((await connection.checkConnection()).schemaValid, true);
   const scopes = ['https://www.googleapis.com/auth/spreadsheets.readonly'];

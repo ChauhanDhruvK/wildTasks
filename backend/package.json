@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "test": "node --test",
-    "db:check": "node scripts/checkDatabase.js"
+    "db:check": "node scripts/checkDatabase.js",
+    "db:repositories": "node scripts/checkRepositories.js"
   },
   "dependencies": {
     "cors": "^2.8.6",

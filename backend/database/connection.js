@@ -2,8 +2,8 @@ const { SPREADSHEET_ID } = require('../config/env');
 const googleSheets = require('./config/googleSheets');
 const sheetSchemas = require('./schemas/sheetSchemas');
 const { DatabaseError, toDatabaseError } = require('./errors');
-
-const requestOptions = { timeout: 10000, retry: false };
+const { normalizeHeaders } = require('./utils/rowMapper');
+const { readWithRetry } = require('./utils/sheetRequests');
 
 function compareHeaders(schema, sheet, headers) {
   const expected = schema.headers;
@@ -31,7 +31,7 @@ function compareHeaders(schema, sheet, headers) {
   };
 }
 
-function createConnection({ spreadsheetId = SPREADSHEET_ID, getClient = googleSheets.getClient } = {}) {
+function createConnection({ spreadsheetId = SPREADSHEET_ID, getClient = googleSheets.getReadOnlyClient } = {}) {
   async function getSpreadsheetMetadata() {
     // A numeric tab gid is not the spreadsheet ID from the document URL.
     if (typeof spreadsheetId !== 'string' || spreadsheetId === 'your_spreadsheet_id_here'
@@ -41,11 +41,11 @@ function createConnection({ spreadsheetId = SPREADSHEET_ID, getClient = googleSh
 
     try {
       const client = await getClient();
-      const { data } = await client.spreadsheets.get({
+      const { data } = await readWithRetry((options) => client.spreadsheets.get({
         spreadsheetId,
         includeGridData: false,
         fields: 'properties(title),sheets(properties(sheetId,title))',
-      }, requestOptions);
+      }, options));
 
       return {
         title: data.properties.title,
@@ -72,17 +72,17 @@ function createConnection({ spreadsheetId = SPREADSHEET_ID, getClient = googleSh
     try {
       const client = await getClient();
       // Only schema names enter A1 ranges. Google returns ranges in request order.
-      const { data } = await client.spreadsheets.values.batchGet({
+      const { data } = await readWithRetry((options) => client.spreadsheets.values.batchGet({
         spreadsheetId,
         ranges: names.map((name) => `'${name}'!1:1`),
         majorDimension: 'ROWS',
         fields: 'valueRanges(values)',
-      }, requestOptions);
+      }, options));
 
       if (data.valueRanges?.length !== names.length) throw new DatabaseError('UNAVAILABLE');
       return new Map(names.map((name, index) => {
         const row = data.valueRanges[index].values?.[0] ?? [];
-        return [name, row.map((cell) => String(cell ?? '').trim())];
+        return [name, normalizeHeaders(row)];
       }));
     } catch (error) {
       throw toDatabaseError(error);

@@ -11,6 +11,7 @@ module.exports = z.object({
   FRONTEND_URL: z.url().default('http://localhost:5173'),
   NODE_ENV: z.string().default('development'),
   // Keep database settings optional until the first connectivity check.
+  GOOGLE_SHEETS_ACCESS_MODE: z.enum(['readonly', 'readwrite']).default('readonly'),
   SPREADSHEET_ID: z.string().trim().default(''),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().trim().default('')
     .transform((file) => file ? path.resolve(backendDir, file) : ''),

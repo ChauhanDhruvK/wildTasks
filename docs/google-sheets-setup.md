@@ -1,6 +1,6 @@
 # Connect wildTasks to Google Sheets
 
-Phase 2 checks that the backend can open the existing **wildTasks** spreadsheet and recognize its four header rows. Use **Viewer** access. The application can start and its automated tests can run without a key.
+Start with **Viewer** access. The first check verifies the four header rows in the existing **wildTasks** spreadsheet. Phase 3 adds a separate read-only record check and opt-in repository writes. The application can start and its automated tests can run without a key.
 
 Use the machine **where the backend runs** for the local steps. A file saved on your Windows PC is available to your local server only. A separate Cloud workspace has its own filesystem.
 
@@ -64,7 +64,7 @@ In **IAM & Admin → Service Accounts**, copy the **Email** for the new account.
 
 Open **wildTasks** in Google Sheets. Check that it is the intended spreadsheet before sharing. Choose **Share**, enter the service account email, select **Viewer**, and confirm. Keep general access restricted. If external sharing is blocked, ask the owner or administrator for an approved way to grant access.
 
-Phase 2 requests only `https://www.googleapis.com/auth/spreadsheets.readonly`. Both this OAuth scope and Viewer access limit the integration to reads. Do not grant Editor access now.
+For verification, keep Viewer access and the default read-only OAuth scope. Only change permissions for authorized writes as described in step 15.
 
 ## 11. Configure the backend
 
@@ -96,6 +96,7 @@ Check these settings in `backend/.env`. Keep other local values that already wor
 | `HOST` | `127.0.0.1` |
 | `NODE_ENV` | `development` |
 | `FRONTEND_URL` | `http://localhost:5173` |
+| `GOOGLE_SHEETS_ACCESS_MODE` | `readonly` by default, including when the variable is absent |
 | `SPREADSHEET_ID` | The long identifier between `/d/` and `/edit` in the wildTasks spreadsheet URL |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `./credentials.json` |
 
@@ -162,8 +163,56 @@ The HTTP response contains a summary. Use the local verification command for mor
 | Missing tab or header mismatch | Compare the reported tab, first row and expected schema. Preserve the sheet and report differences to the owner. |
 | `NOT VERIFIED` | No validation result was obtained for that tab. Resolve the first reported error and rerun the check. |
 
-### Future repository work
+### Read-only record verification
 
-Rows in `tasks` or `users` with a blank primary ID may contain frequency, status or role references. Preserve these rows and exclude them from application records even when other cells are populated. A future repository will store `userIds` as a JSON array string in one cell. Project status choices are proposed application defaults. Phase 2 does not validate cell values.
+After `db:check` succeeds, run this second command from the project root in PowerShell or Linux.
 
-When write operations are explicitly introduced in Phase 3, they will require **Editor** sharing and a read-write OAuth scope such as `https://www.googleapis.com/auth/spreadsheets`. Continue using Viewer and the read-only scope throughout Phase 2.
+```sh
+npm run db:repositories --prefix backend
+```
+
+It reads existing rows, compares `getAll()` with `count()` for each repository and checks that no blank primary IDs are returned. Expect one line per tab with an aggregate count. It never prints records. Both check commands force the read-only scope even with a write-enabled backend. No sample rows or other mutations are needed.
+
+Exit code 0 means every repository passed. Exit code 1 means one or more checks failed. `NOT VERIFIED` indicates the check could not complete. For a count mismatch, wait for other edits to finish and rerun the read-only command. A successful header check alone cannot establish that every stored value is valid.
+
+## 15. Select the access mode
+
+| Mode in `backend/.env` | Minimum file permission | OAuth scope for repositories |
+| --- | --- | --- |
+| `GOOGLE_SHEETS_ACCESS_MODE=readonly` | Viewer | `https://www.googleapis.com/auth/spreadsheets.readonly` |
+| `GOOGLE_SHEETS_ACCESS_MODE=readwrite` | Editor | `https://www.googleapis.com/auth/spreadsheets` |
+
+An absent setting defaults to `readonly`. Other values fail configuration validation. Creating, updating or deleting in read-only mode raises `DATABASE_READ_ONLY` before contacting Google.
+
+For **authorized writes only**, follow these steps on the machine running the backend.
+
+1. Open the intended spreadsheet and choose **Share**. Under **People with access**, find the exact service account email. Open its **Viewer** menu, choose **Editor**, and select **Save**. Keep general access restricted.
+2. From the project root, open the ignored file with `notepad .\backend\.env` in PowerShell or `nano backend/.env` in Linux. Add or replace just the line `GOOGLE_SHEETS_ACCESS_MODE=readwrite`. Do not edit the tracked template or the JSON key.
+3. Stop the backend with Ctrl+C and start it again using `npm run dev --prefix backend`. Confirm that an environment variable in your shell is not overriding the file.
+4. Use the read-only checks above to confirm access. They do not prove write permissions. Avoid experimenting on the live spreadsheet. To return to read-only access, set the mode to `readonly`, restart and change the service account back to **Viewer**.
+
+Phase 3 provides internal repository methods only. No entity HTTP endpoints are available. See the [repository contract](../README.md#repository-contract).
+
+## 16. Mapping existing rows
+
+The repositories validate the header order and retain the original row position before skipping blank IDs. A blank or whitespace-only ID excludes the entire row, even if it contains a task frequency, status or user role. The original headings and reference rows remain intact. IDs are trimmed strings. New IDs are UUIDs generated by the backend. Duplicate IDs block the operation.
+
+| Field | Accepted values and handling |
+| --- | --- |
+| Dates | Write ISO `YYYY-MM-DD`. Native Sheets dates are requested as whole serial days from 1899-12-30 in UTC. Existing text can use ISO or unambiguous day/month/year or month/day/year with matching `/` or `-` separators. `31/12/2026` means `2026-12-31`. Text such as `03/04/2026` is ambiguous and fails. Invalid dates and fractional serials fail. |
+| Mobile and survey numbers | Use plain text. Existing numeric cells become strings. Leading zeros already lost to numeric storage or supplied only by custom display formatting cannot be recovered from raw values. |
+| Task assignees | Use an array of nonblank strings in application code. Store a single JSON cell such as `["user-id-1","user-id-2"]`. Blank cells read as `[]`. Comma-separated text, malformed JSON and non-string entries fail. |
+| Percentage and coordinates | Use finite numbers or plain decimal text. Completion must be between 0 and 100. Zero differs from a blank. Sheets percentage formatting can display a stored fraction, so use the underlying 0–100 value. |
+| Other fields | Missing trailing cells map to empty strings. Use the enum choices in the [schemas](../backend/database/schemas/sheetSchemas.js) for new values. Project status choices are proposed defaults and existing custom statuses are preserved. Photo URLs use HTTP or HTTPS. |
+
+Investigate `INVALID_RECORD`, `DUPLICATE_PRIMARY_ID` and `SCHEMA_MISMATCH` with the sheet owner. Do not repair headers automatically. Repository read failures can also report `DATABASE_UNAVAILABLE` or `RATE_LIMIT_EXCEEDED`. For `PERMISSION_DENIED`, check the target file, service account email and required permission for the operation.
+
+## 17. Recover from an uncertain write
+
+The backend serializes mutations in one process and rechecks primary IDs before changes. Google Sheets has no full relational transaction across those reads and writes. Another application instance, a manual edit or a sort can change the sheet between the final check and the write. Avoid concurrent external editing during mutations.
+
+Transient reads have up to three attempts with exponential backoff and jitter. The backend issues each write once. A timeout or lost response can occur after Google has applied it. For `AMBIGUOUS_WRITE_RESULT`, pause related mutations and reconcile privately.
+
+1. Retain the attempted primary ID from `error.attemptedId` in the trusted calling code. This also provides the generated UUID for an uncertain append. Never log record data or send raw errors to the client.
+2. When reads are available, call `getById(id)` again. For an append, check whether that UUID already exists. For a patch, compare the intended fields. For deletion, check whether the ID is absent. Never reuse a previous row number.
+3. If the expected state is present, avoid sending the write again. If the outcome is unclear, check the file's version history with the owner and wait for pending requests to settle. A single immediate miss can race an in-flight write. Retrying `create` generates another ID and could duplicate the record. Resume only after establishing what happened.

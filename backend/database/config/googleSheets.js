@@ -1,9 +1,10 @@
 const { readFile } = require('node:fs/promises');
 const { createPrivateKey } = require('node:crypto');
-const { GOOGLE_APPLICATION_CREDENTIALS } = require('../../config/env');
+const { GOOGLE_APPLICATION_CREDENTIALS, GOOGLE_SHEETS_ACCESS_MODE } = require('../../config/env');
 const { DatabaseError } = require('../errors');
 
-const scopes = ['https://www.googleapis.com/auth/spreadsheets.readonly'];
+const readOnlyScope = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const readWriteScope = 'https://www.googleapis.com/auth/spreadsheets';
 
 async function readServiceAccount(file) {
   if (!file) throw new DatabaseError('MISSING_CREDENTIALS');
@@ -31,9 +32,11 @@ async function readServiceAccount(file) {
 
 function createClientProvider({
   credentialsPath = GOOGLE_APPLICATION_CREDENTIALS,
+  accessMode = GOOGLE_SHEETS_ACCESS_MODE,
   loadAccount = readServiceAccount,
   google,
 } = {}) {
+  const scopes = [accessMode === 'readwrite' ? readWriteScope : readOnlyScope];
   let pending;
 
   async function initialize() {
@@ -60,4 +63,10 @@ function createClientProvider({
   };
 }
 
-module.exports = { createClientProvider, getClient: createClientProvider() };
+const getClient = createClientProvider();
+// Verification commands always use the narrow scope, even in a write-enabled shell.
+const getReadOnlyClient = GOOGLE_SHEETS_ACCESS_MODE === 'readonly'
+  ? getClient
+  : createClientProvider({ accessMode: 'readonly' });
+
+module.exports = { createClientProvider, getClient, getReadOnlyClient };
