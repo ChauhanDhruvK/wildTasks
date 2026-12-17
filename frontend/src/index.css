@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans Variable", sans-serif;
+}
+
+body {
+  background: linear-gradient(#eff7f1, #fafbf4 55%, #f9f8e9);
+}
+
+.home {
+  background: url("./assets/forest.webp") no-repeat;
+  background-position: center max(100%, 53svh - 9vw);
+  background-size: max(100%, 130svh) auto;
+}
+
+@media (max-aspect-ratio: 17/20) {
+  .home {
+    background-image: url("./assets/forest-portrait.webp");
+    background-size: max(100%, min(74svh, 138vw)) auto;
+    background-position: center max(100%, 58svh);
+  }
+}
+
+@media (max-height: 32rem) {
+  .home {
+    padding-block: 1rem 24svh;
+  }
+
+  .home img {
+    width: 2.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .home h1 {
+    font-size: 2.75rem;
+  }
+
+  .home p {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+  }
+}
