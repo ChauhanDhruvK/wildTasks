@@ -35,10 +35,14 @@ it('redirects the root, shows the workspace and checks health only once under St
     .toEqual(['GET /api/health', 'GET /api/health/database'])
 })
 
-it('navigates all placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
+it('navigates the project list and remaining placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
   const user = await start()
+  fetch.mockResolvedValueOnce(Response.json({
+    success: true, message: 'Projects retrieved successfully',
+    data: { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } },
+  }))
   for (const [name, path, heading, phase] of [
-    ['Projects', '/projects', 'Project Management', 9],
+    ['Projects', '/projects', 'Projects'],
     ['Users', '/users', 'User Management', 10],
     ['Tasks', '/tasks', 'Task Management', 11],
     ['Field Logs', '/logs', 'Field Log Management', 12],
@@ -52,10 +56,12 @@ it('navigates all placeholders, updates the active link, title and breadcrumbs w
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(name)
     expect(link.getAttribute('aria-current')).toBe('page')
     expect(mainNav().getAllByRole('link', { current: 'page' })).toHaveLength(1)
+    if (name === 'Projects') expect(await screen.findByText('No projects yet')).toBeTruthy()
     if (phase) expect(screen.getByText(new RegExp('Phase ' + phase))).toBeTruthy()
   }
   expect(screen.getByText('Application information')).toBeTruthy()
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls.map(([url]) => url.pathname))
+    .toEqual(['/api/health', '/api/health/database', '/api/projects'])
 })
 
 it('keeps icon links accessible while collapsed and expands the sidebar again', async () => {
@@ -124,8 +130,9 @@ it('shows checking, then backend offline without claiming database success or bl
   await connection(/Backend unavailable/)
   expect(screen.getByText('Not checked')).toBeTruthy()
   await user.click(mainNav().getByRole('link', { name: 'Projects' }))
-  expect(screen.getByText('Project Management')).toBeTruthy()
-  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy()
+  expect(await screen.findByText('Unable to load projects')).toBeTruthy()
+  expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual(['/api/health', '/api/projects'])
 })
 
 it('discards stale results, aborts superseded checks and cancels on unmount', async () => {

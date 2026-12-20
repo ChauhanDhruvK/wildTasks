@@ -12,6 +12,10 @@ export class ApiError extends Error {
 
 const messages = {
   VALIDATION_ERROR: 'Check the highlighted fields.',
+  PROJECT_NOT_FOUND: 'This project no longer exists. Refresh the project list.',
+  PROJECT_HAS_TASKS: 'Cannot delete a project with associated tasks. Its tasks must be moved or removed first.',
+  PROJECT_DATE_CONFLICT: 'Some tasks fall outside these dates. Choose dates that include all associated tasks.',
+  DATABASE_UNAVAILABLE: 'The database is unavailable. Check the connection and try again.',
   DATABASE_READ_ONLY: 'The database is read-only.',
   PERMISSION_DENIED: 'Database access denied.',
   RATE_LIMIT_EXCEEDED: 'Request limit reached. Try again later.',

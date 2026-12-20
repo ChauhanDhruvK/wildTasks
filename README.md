@@ -2,9 +2,13 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 8 — frontend layout and application structure
+## Phase 9 — project management frontend
 
-Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. Projects, Users, Tasks, Field Logs and Settings are placeholders. The frontend makes only health requests.
+Open [Projects](http://localhost:5173/projects) after starting both servers. The list, details, creation, editing and deletion use the existing Project REST API. Read the [Windows project walkthrough](docs/project-frontend-testing.md) before trying writes. Use only the disposable `wildTasks_TEST` spreadsheet. See the [Phase 9 report](docs/phase-09-report.md) for verification and screenshots.
+
+### Phase 8 — frontend layout and application structure
+
+Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Users, Tasks, Field Logs and Settings remain placeholders.
 
 ### Backend through Phase 7
 
@@ -72,7 +76,8 @@ Stop the Vite development server before previewing on the same port. Use the sam
 | --- | --- |
 | `/` | Redirect to `/dashboard` |
 | `/dashboard` | Welcome, four shortcuts and system status |
-| `/projects`, `/users`, `/tasks`, `/logs` | Phase 9, 10, 11 and 12 placeholders respectively |
+| `/projects` | Project list, search, filters, sorting, pagination and CRUD dialogs |
+| `/users`, `/tasks`, `/logs` | Phase 10, 11 and 12 placeholders respectively |
 | `/settings` | Read-only application information |
 | Any other path | 404 and return link |
 
@@ -141,6 +146,14 @@ npm run db:repositories --prefix backend
 Tests use mocks. The separate `db:check` command requests live metadata and the first row of each expected tab. The separate `db:repositories` command maps existing rows and checks record counts and blank-ID exclusion. It prints only counts and safe status messages. Both commands always use read-only access and exit with 0 on success or 1 on failure. The fixed read-only message from `db:check` describes the check itself. Neither command verifies write permission.
 
 With the backend running, open <http://127.0.0.1:5000/api/health/database>. HTTP 200 confirms connectivity and matching headers. HTTP 503 with `connected: false` indicates an unavailable database. HTTP 503 with `connected: true` indicates missing tabs or mismatched headers. The application endpoint at <http://127.0.0.1:5000/api/health> stays independent.
+
+## Projects frontend
+
+- `ProjectsPage.jsx` keeps the current dialog and notification. `hooks/useProjects.js` owns list parameters, request cancellation, loading, errors, pagination and refresh. `services/projectService.js` uses the shared API client for all five project endpoints and checks the returned data before rendering or confirming a write.
+- `components/projects/` contains ProjectFilters, ProjectTable, ProjectDialog, ProjectDetails, ProjectForm, shared project field helpers and responsive styles. A single table keyed by project UUID switches to stacked rows below 740px. Each action names its project. The mobile layout shows text beside action icons.
+- Search waits about 300ms after typing. Filtering, sorting, totals and pagination run on the server. Name ascending and 10 rows are the defaults. Change page size to 25 or 50. Changes to search, filters, sort or size return to page 1. A failed manual refresh preserves the previous results for that query. A confirmed mutation reloads the list. Deleting the last item on a later page steps back to the nearest available page.
+- View and Edit each load a current copy by UUID. The shared editor trims names, allows 1–150 characters, validates the four exact statuses and requires two ordered calendar dates. Same-day projects are valid. Dates use ISO strings and UTC display formatting to avoid a one-day shift. Only creation defaults to `Yet to start`. PUT sends only changed writable values. The form never submits the UUID.
+- Cancel and Escape dismiss idle dialogs. While saving, duplicate submissions and dismissal are blocked. A task date conflict preserves the draft. A linked task prevents deletion. The frontend never changes related tasks. Success notices and errors use accessible status or alert text. If the outcome is uncertain, close the dialog, refresh and verify the project before deciding whether to retry. See the [manual guide](docs/project-frontend-testing.md#7-if-a-write-is-uncertain).
 
 ## Project REST API
 
@@ -409,4 +422,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Entity editing, analytics, maps, GPS tracking, photo uploads, notifications, automatic scheduling, login and authorization are unavailable. A successful health check does not establish write access.
+The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Only Projects has an editing interface. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.

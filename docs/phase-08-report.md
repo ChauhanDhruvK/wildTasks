@@ -223,3 +223,7 @@ After approval and push, follow the [full PowerShell walkthrough](frontend-layou
 ## 30. Recommended next phase
 
 Phase 9 is the Project Management CRUD frontend, subject to separate approval. It has not started. The Phase 8 working tree awaits review.
+
+## Subsequent Phase 8 verification on Windows — user confirmation
+
+The user confirmed local frontend rendering, navigation, responsiveness, backend and Google Sheets connectivity, automated tests and the production build. This is user-reported Windows verification. The original Cloud results above remain unchanged.
