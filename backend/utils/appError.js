@@ -1,4 +1,9 @@
 const messages = {
+  TASK_DATE_OUTSIDE_PROJECT: 'Task dates must fall within the project dates',
+  TASK_PROGRESS_CONFLICT: 'Task status and completion percentage are inconsistent',
+  TASK_NOT_FOUND: 'Task not found',
+  ASSIGNED_USER_NOT_FOUND: 'An assigned user was not found',
+  PROJECT_DATE_CONFLICT: 'The new project dates would exclude an existing task',
   USER_NOT_FOUND: 'User not found',
   DUPLICATE_EMAIL: 'This email address is already in use',
   USER_ASSIGNED_TO_TASKS: 'Cannot delete a user assigned to tasks',

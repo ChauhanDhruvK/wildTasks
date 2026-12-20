@@ -288,7 +288,7 @@ test('health routes and the unknown-route response are unchanged with project ro
   const db = await request('GET', '/api/health/database');
   assert.equal(db.status, 200);
   assert.equal(db.body.data.schemaValid, true);
-  assert.deepEqual(await request('GET', '/api/tasks'), {
+  assert.deepEqual(await request('GET', '/api/unknown-route'), {
     status: 404, body: { success: false, message: 'Route not found' },
   });
 });

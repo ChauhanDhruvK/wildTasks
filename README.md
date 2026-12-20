@@ -2,19 +2,19 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 5 — user management API
+## Phase 6 — task management API
 
-The backend provides project and user REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
+The backend provides project, user and task REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
 
-The user confirmed Phase 4 project CRUD on Windows, successful schema validation, spreadsheet integrity and restoration of the original readonly configuration. The Phase 5 automated tests use isolated data. See the [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md) and [Phase 5](docs/phase-05-report.md) reports for results by environment.
+The user verified Phase 5 user management on Windows and chose to continue using the disposable `wildTasks_TEST` file in readwrite mode locally. Keep the original spreadsheet protected. The [Phase 6 report](docs/phase-06-report.md) records the isolated tests and status of live verification. See also [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md) and [Phase 5](docs/phase-05-report.md).
 
 ## Technology and architecture
 
 - **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router, Axios, and Lucide React are installed.
-- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project and user routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
+- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project, user and task routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
 - **Data layer** uses `googleapis` with GoogleAuth, a lazy, cached service account client and a scope selected by access mode. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
-Project and user routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
+Project, user and task routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
 
 ## Installation
 
@@ -183,7 +183,77 @@ One repository scan supplies matching records and totals. Matching precedes sort
 
 A missing UUID returns 404 with `USER_NOT_FOUND`. A normalized email conflict returns 409 with `DUPLICATE_EMAIL`. Exact membership in a task's `userIds` array blocks deletion with 409 and `USER_ASSIGNED_TO_TASKS`. A failed task lookup also blocks deletion. No tasks are modified. Project and user routes share validation and database error handling. On `AMBIGUOUS_WRITE_RESULT`, verify the current row before any retry.
 
-The user service queues creation and email-changing updates across its instances in one Node.js process. Each queued operation checks existing addresses and waits for its write before releasing the next operation. Rejections release the queue too. The repository still handles physical writes in its own queue. Direct spreadsheet edits, other applications and multiple backend processes can bypass service-level uniqueness. A concurrent task assignment can race the separate user deletion check.
+The user service queues creation and email-changing updates across its instances in one Node.js process. Each queued operation checks existing addresses and waits for its write before releasing the next operation. Rejections release the queue too. The repository still handles physical writes in its own queue. Direct spreadsheet edits, other applications and multiple backend processes can bypass service-level uniqueness. Task assignments and user deletion now share a separate relationship queue.
+
+## Task REST API
+
+Follow the [Windows and Postman guide](docs/task-api-testing.md) with the [Phase 6 collection](docs/postman/wildTasks-phase-06.postman_collection.json). Check the target file before any write. Use `wildTasks_TEST` only.
+
+| Method and path | Success | Behavior |
+| --- | --- | --- |
+| `GET /api/tasks` | 200 | Returns `data.items` and `data.pagination`, including empty results |
+| `GET /api/tasks/:id` | 200 | Retrieves the task by UUID |
+| `POST /api/tasks` | 201 | Creates a task and returns the repository-generated `taskId` with the other fields |
+| `PUT /api/tasks/:id` | 200 | Applies a nonempty partial update after validating the merged record |
+| `DELETE /api/tasks/:id` | 200 | Returns `data: { id, deleted: true }` and leaves related records intact |
+
+A creation request requires an existing project. Replace the example project UUID with the one returned by your test project POST. The project must span the task dates.
+
+```json
+{
+  "taskName": "Forest area survey",
+  "taskType": "Field Survey",
+  "startDate": "2027-01-05",
+  "endDate": "2027-01-10",
+  "taskFreq": "Daily",
+  "projectId": "11111111-1111-4111-8111-111111111111",
+  "userIds": []
+}
+```
+
+- Supply a trimmed `taskName` of 1–150 characters and a free-text `taskType` of 1–100. Names may repeat. Optional `desc` is trimmed and limited to 2,000 characters, defaulting to an empty string. Unknown fields and client-supplied `taskId` are rejected.
+- Send real `YYYY-MM-DD` dates with project start ≤ task start ≤ task end ≤ project end. The project can have any status. Reassignment rechecks the full range. A project date change that would exclude even one task returns 409 `PROJECT_DATE_CONFLICT` and leaves all dates unchanged.
+- `taskFreq` accepts Daily, Weekly, Monthly or Yearly. Surrounding whitespace on frequency and status is trimmed. Frequency is metadata only. No tasks are generated automatically.
+- `userIds` accepts up to 100 distinct existing user UUIDs in a JSON array, default `[]`. Both user types are eligible. PUT replaces the entire supplied array. Send `[]` to clear it. Each ID must match its stored value. The repository stores the array as JSON in a single cell and keeps `taskCompletedPercentage` numeric.
+- Missing tasks, projects or assignees return 404 with `TASK_NOT_FOUND`, `PROJECT_NOT_FOUND` or `ASSIGNED_USER_NOT_FOUND`. Bad input or out-of-project dates return 400 with `VALIDATION_ERROR` or `TASK_DATE_OUTSIDE_PROJECT`. Failed relationship lookups block writes. Related tasks block project and user deletion. Nothing cascades to the independent field log.
+
+### Status and completion
+
+POST starts from `Yet to start` and 0. PUT starts from the existing pair. The same rules apply to both. `taskCompletedPercentage` is an integer JSON number from 0 to 100.
+
+| What the caller supplies | Result |
+| --- | --- |
+| Neither progress field | Keep the starting pair |
+| Only `taskStatus` of `Completed` or `Yet to start` | Set 100 or 0, respectively |
+| Only `In progress` or `Hold` | Keep 0–99. At 100, supply a new percentage too |
+| Only 100 | Set `Completed` |
+| Only 1–99 | Keep `Hold` if already on hold. Otherwise set `In progress` |
+| Only 0 | Keep `In progress` or `Hold`. Completed and unstarted tasks become or stay `Yet to start` |
+| Both fields | Accept only `Yet to start` at 0, `In progress` or `Hold` at 0–99, and `Completed` at 100 |
+
+Conflicting pairs return 400 `TASK_PROGRESS_CONFLICT`. For example, `{"taskCompletedPercentage":50}` reopens a completed task as `In progress`. To reopen it on hold, send `{"taskStatus":"Hold","taskCompletedPercentage":50}`. Other omitted fields are preserved.
+
+### Task queries
+
+Try `GET /api/tasks?search=survey&taskFreq=Daily&minPercentage=25&maxPercentage=75&sortBy=taskCompletedPercentage&sortOrder=desc`. Use each supported key once on the list route. Repeated and unsupported parameters return 400.
+
+| Parameter | Rule |
+| --- | --- |
+| `search` | Case-insensitive substring of name, description or task type |
+| `projectId`, `userId` | Exact project UUID or exact membership in assignments |
+| `taskStatus`, `taskFreq`, `taskType` | Exact match after trimming the query value |
+| `minPercentage`, `maxPercentage` | Inclusive integers from 0 to 100 with minimum ≤ maximum |
+| `sortBy` | `taskName` (default), `startDate`, `endDate`, `taskType`, `taskFreq`, `taskStatus` or `taskCompletedPercentage` |
+| `sortOrder` | `asc` (default) or `desc` |
+| `page`, `limit` | Positive integers, default 1 and 10. Maximum limit is 100 |
+
+One scan supplies all matching rows and totals. Text sorting ignores case, dates sort chronologically, percentages sort numerically and ties use ascending `taskId`. Pagination follows filtering and sorting. Unmatched valid UUIDs return an empty page and zero totals.
+
+### Coordinating related writes
+
+All task writes, project date changes, project deletion and user deletion share one FIFO queue per backend process. Read the latest related records, validate and await the write while holding one place in that queue. List and detail reads remain independent. User email changes use a separate queue. A service acquires at most one of these queues before calling a repository. The repository may queue its own physical write and never calls back into a service queue. Success and failure both release the next operation.
+
+Other processes, direct edits and external applications can change Sheets between checks and writes. There is no distributed lock or relational transaction. An ambiguous write may still take effect. Check the actual record before any retry.
 
 ## Repository contract
 
@@ -225,6 +295,6 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 ## Current limitations
 
-Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command. The project service checks tasks before deleting a project. The task lookup and deletion are separate operations. Concurrent task creation, external edits or another backend instance can race with this check. The same limitation applies to reading and validating dates before an update. The local write queue cannot make these steps transactional.
+Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-This phase includes health, project and user endpoints. Task management is planned for Phase 6 and field log management for Phase 7. Neither is implemented. There are no user management pages, dashboard or application login.
+The backend includes health, project, user and task endpoints. Field Log Management is reserved for Phase 7. There are no entity management pages, dashboard, notifications, automatic scheduling, login or authorization.

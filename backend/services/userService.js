@@ -1,3 +1,4 @@
+const serializeRelationshipMutation = require('./relationshipMutations');
 const AppError = require('../utils/appError');
 const parseInput = require('../validators/parseInput');
 const sortAndPaginate = require('../utils/sortAndPaginate');
@@ -75,11 +76,12 @@ function createUserService({ userRepository, taskRepository }) {
   }
 
   async function deleteUser(id) {
-    await getUserById(id);
-    // A failed task read stops deletion. A new assignment can still race this check.
-    const tasks = await taskRepository.findByField('userIds', id);
-    if (tasks.length) throw new AppError('USER_ASSIGNED_TO_TASKS');
-    return mutateExisting(() => userRepository.delete(id));
+    return serializeRelationshipMutation(async () => {
+      await getUserById(id);
+      const tasks = await taskRepository.findByField('userIds', id);
+      if (tasks.length) throw new AppError('USER_ASSIGNED_TO_TASKS');
+      return mutateExisting(() => userRepository.delete(id));
+    });
   }
 
   return { getAllUsers, getUserById, createUser, updateUser, deleteUser };

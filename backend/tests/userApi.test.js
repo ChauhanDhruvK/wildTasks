@@ -355,7 +355,7 @@ test('user dependencies resolve once and independently of the health and project
   assert.equal(db.body.data.schemaValid, true);
   const list = await request('GET', '/api/projects');
   assert.deepEqual(list.body.data.items, [projects.first]);
-  assert.deepEqual(await request('GET', '/api/tasks'), {
+  assert.deepEqual(await request('GET', '/api/unknown-route'), {
     status: 404, body: { success: false, message: 'Route not found' },
   });
   assert.equal(resolutions, 0);

@@ -247,3 +247,9 @@ wildTasks/
 ## 27. Recommended next phase
 
 After disposable-file verification and separate approval, continue with **Phase 6 — Task Management Backend and REST APIs**. Field Log Management remains Phase 7. Neither phase has begun.
+
+## Subsequent Phase 5 verification on Windows — user confirmation
+
+After the Cloud run documented above, the user reported **227/227 backend tests passing** on Windows, with zero failures, cancellations or skips. The user tested live user creation and update, confirmed that all User Management operations worked correctly and approved Phase 5. These are user-reported local results. The original Cloud results remain unchanged.
+
+The user chose to continue local development with **wildTasks_TEST in readwrite mode**. The original spreadsheet remains protected. The tracked default remains readonly.

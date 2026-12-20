@@ -1,0 +1,1579 @@
+{
+  "info": {
+    "name": "wildTasks Phase 6 — Tasks on a disposable spreadsheet",
+    "description": "Use the latest Postman Desktop on localhost. Confirm wildTasks_TEST in the backend before sending requests individually in order. Keep all captured variables local. See docs/task-api-testing.md for recovery.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000",
+      "type": "string"
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Postman Desktop. The target spreadsheet must also be checked in PowerShell.",
+          "const cv = pm.collectionVariables;",
+          "const read = key => cv.get(key) || '';",
+          "const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;",
+          "const base = read('baseUrl');",
+          "const action = pm.info.requestName.split(' [')[0];",
+          "const run = read('runId');",
+          "const project = read('projectId');",
+          "const one = read('userId1');",
+          "const two = read('userId2');",
+          "const task = read('taskId');",
+          "const variables = ['baseUrl', 'runId', 'projectId', 'userId1', 'userId2', 'taskId'];",
+          "const ids = [project, one, two, task];",
+          "",
+          "async function get(path, expected = 200) {",
+          "  const response = await pm.sendRequest({ method: 'GET', url: base + '/api/' + path });",
+          "  if (response.code !== expected) throw new Error('Unexpected preflight status');",
+          "  const body = response.json();",
+          "  if (expected === 200 && body.success !== true) throw new Error('Lookup failed');",
+          "  return body;",
+          "}",
+          "",
+          "async function allowed() {",
+          "  if (base !== 'http://127.0.0.1:5000') return false;",
+          "  if (variables.some(k => (pm.variables.get(k) || '') !== read(k))) return false;",
+          "  if (['Application Health', 'Database Health', 'Get All Tasks'].includes(action)) return true;",
+          "  if (ids.some(id => id && !uuid.test(id))) return false;",
+          "  if (action === 'Create Test Project') {",
+          "    if (run || ids.some(Boolean)) return false;",
+          "    const fresh = pm.variables.replaceIn('{{$guid}}').toLowerCase();",
+          "    if (!uuid.test(fresh)) return false;",
+          "    cv.set('runId', fresh);",
+          "    return true;",
+          "  }",
+          "  if (!uuid.test(run) || !project) return false;",
+          "  const projectName = 'TEST - Project ' + run;",
+          "  const taskName = 'TEST - Survey ' + run;",
+          "  const email = n => 'phase6.' + n + '.' + run + '@example.com';",
+          "",
+          "  if (action === 'Create Test User 1') return !one && !two && !task;",
+          "  if (action === 'Create Test User 2') return !!one && !two && !task;",
+          "",
+          "  // Verify each target against its unique marker immediately before cleanup.",
+          "  if (action === 'Delete Test Project') {",
+          "    if (task || one || two) return false;",
+          "    const row = (await get('projects/' + project)).data;",
+          "    return row.projectId === project && row.projectName === projectName;",
+          "  }",
+          "  if (action === 'Delete Test User 1' || action === 'Delete Test User 2') {",
+          "    const n = action.endsWith('1') ? 1 : 2;",
+          "    const target = n === 1 ? one : two;",
+          "    if (task || !target) return false;",
+          "    const row = (await get('users/' + target)).data;",
+          "    return row.userId === target && row.email === email(n);",
+          "  }",
+          "  if (!one || !two || one === two) return false;",
+          "  if (action === 'Create Task With Multiple Users') {",
+          "    if (task) return false;",
+          "    const p = (await get('projects/' + project)).data;",
+          "    const a = (await get('users/' + one)).data;",
+          "    const b = (await get('users/' + two)).data;",
+          "    return p.projectId === project && p.projectName === projectName &&",
+          "      a.userId === one && b.userId === two && a.email === email(1) && b.email === email(2);",
+          "  }",
+          "  if (!task) return false;",
+          "  if (pm.request.method === 'GET') return true;",
+          "  const row = (await get('tasks/' + task)).data;",
+          "  if (row.taskId !== task || row.taskName !== taskName || row.projectId !== project) return false;",
+          "  if (action === 'Update Assigned Users' || action === 'Restore Test User Assignments') {",
+          "    const b = (await get('users/' + two)).data;",
+          "    if (b.userId !== two || b.email !== email(2)) return false;",
+          "    if (action === 'Update Assigned Users') return true;",
+          "    const a = (await get('users/' + one)).data;",
+          "    return a.userId === one && a.email === email(1);",
+          "  }",
+          "  if (action === 'Delete Assigned Project' || action === 'Conflicting Project Date Update') {",
+          "    const p = (await get('projects/' + project)).data;",
+          "    return p.projectId === project && p.projectName === projectName;",
+          "  }",
+          "  if (action === 'Delete Assigned User') {",
+          "    if (!row.userIds.includes(one)) return false;",
+          "    const a = (await get('users/' + one)).data;",
+          "    return a.userId === one && a.email === email(1);",
+          "  }",
+          "  if (action === 'Missing Project') return (await get('projects/ffffffff-ffff-4fff-bfff-fffffffffff1', 404)).code === 'PROJECT_NOT_FOUND';",
+          "  if (action === 'Missing Assigned User') return (await get('users/ffffffff-ffff-4fff-bfff-fffffffffff2', 404)).code === 'USER_NOT_FOUND';",
+          "  return true;",
+          "}",
+          "",
+          "let proceed = false;",
+          "try { proceed = await allowed(); } catch { proceed = false; }",
+          "if (!proceed) {",
+          "  console.warn('Skipped. Check localhost, the disposable file, the current run and captured IDs before continuing.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health checks",
+      "item": [
+        {
+          "name": "Application Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.message, 'wildTasks backend is running');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Database Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health/database"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.connected, true);",
+                  "  equal(data.schemaValid, true);",
+                  "  equal(data.sheets.length, 4);",
+                  "  equal(data.sheets.every(s => s.schemaValid), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Create test dependencies",
+      "item": [
+        {
+          "name": "Create Test Project [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/projects",
+            "description": "Start only with a blank run and blank IDs. Confirm the backend points to wildTasks_TEST. This request generates runId.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projectName\": \"TEST - Project {{runId}}\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-01-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 and expected result', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  pm.expect(data.projectId).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+                  "  equal(data.projectName, 'TEST - Project ' + id('runId'));",
+                  "  equal(data.startDate, '2027-01-01');",
+                  "  equal(data.endDate, '2027-01-31');",
+                  "  cv.set('projectId', data.projectId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Test User 1 [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"phase6.1.{{runId}}@example.com\",\n  \"mobile\": \"+12025550121\",\n  \"type\": \"user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 and expected result', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  pm.expect(data.userId).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+                  "  equal(data.email, 'phase6.1.' + id('runId') + '@example.com');",
+                  "  equal(data.type, 'user');",
+                  "  cv.set('userId1', data.userId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Test User 2 [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"phase6.2.{{runId}}@example.com\",\n  \"mobile\": \"+12025550122\",\n  \"type\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 and expected result', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  pm.expect(data.userId).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+                  "  equal(data.email, 'phase6.2.' + id('runId') + '@example.com');",
+                  "  equal(data.type, 'admin');",
+                  "  cv.set('userId2', data.userId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Task CRUD",
+      "item": [
+        {
+          "name": "Get All Tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Task With Multiple Users [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/tasks",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskName\": \"TEST - Survey {{runId}}\",\n  \"desc\": \"TEST - Inspect forest canopy\",\n  \"taskType\": \"Field Survey\",\n  \"startDate\": \"2027-01-05\",\n  \"endDate\": \"2027-01-10\",\n  \"taskFreq\": \"Daily\",\n  \"projectId\": \"{{projectId}}\",\n  \"userIds\": [\n    \"{{userId1}}\",\n    \"{{userId2}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 and expected result', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  pm.expect(data.taskId).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 0);",
+                  "  equal(data.taskStatus, 'Yet to start');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "  cv.set('taskId', data.taskId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Task By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 0);",
+                  "  equal(data.taskStatus, 'Yet to start');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Task Details [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desc\": \"TEST - Updated survey notes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 0);",
+                  "  equal(data.taskStatus, 'Yet to start');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "  equal(data.desc, 'TEST - Updated survey notes');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Task Progress to 50% [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskCompletedPercentage\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 50);",
+                  "  equal(data.taskStatus, 'In progress');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete Task [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskStatus\": \"Completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 100);",
+                  "  equal(data.taskStatus, 'Completed');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Completed Task",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 100);",
+                  "  equal(data.taskStatus, 'Completed');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Assigned Users [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [\n    \"{{userId2}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 100);",
+                  "  equal(data.taskStatus, 'Completed');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove All Assignments [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, []);",
+                  "  equal(data.taskCompletedPercentage, 100);",
+                  "  equal(data.taskStatus, 'Completed');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restore Test User Assignments [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [\n    \"{{userId1}}\",\n    \"{{userId2}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.taskId, id('taskId'));",
+                  "  equal(data.taskName, 'TEST - Survey ' + id('runId'));",
+                  "  equal(data.projectId, id('projectId'));",
+                  "  equal(data.userIds, [id('userId1'), id('userId2')]);",
+                  "  equal(data.taskCompletedPercentage, 100);",
+                  "  equal(data.taskStatus, 'Completed');",
+                  "  equal(data.taskFreq, 'Daily');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Search and filtering",
+      "item": [
+        {
+          "name": "Search Tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?search={{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.some(t => t.taskId === id('taskId')), true);",
+                  "  equal(data.items.every(t => t.taskName.includes(id('runId'))), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Project",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?projectId={{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.some(t => t.taskId === id('taskId')), true);",
+                  "  equal(data.items.every(t => t.projectId === id('projectId')), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Assigned User",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?userId={{userId1}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.some(t => t.taskId === id('taskId')), true);",
+                  "  equal(data.items.every(t => t.userIds.includes(id('userId1'))), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?taskStatus=Completed&projectId={{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.some(t => t.taskId === id('taskId')), true);",
+                  "  equal(data.items.every(t => t.taskStatus === 'Completed'), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Frequency",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?taskFreq=Daily&projectId={{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.some(t => t.taskId === id('taskId')), true);",
+                  "  equal(data.items.every(t => t.taskFreq === 'Daily'), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Percentage",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?minPercentage=100&maxPercentage=100&projectId={{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.some(t => t.taskId === id('taskId')), true);",
+                  "  equal(data.items.every(t => t.taskCompletedPercentage === 100), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sort Tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?sortBy=taskCompletedPercentage&sortOrder=desc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 10);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "  equal(data.items.every((t, i, a) => i === 0 || a[i-1].taskCompletedPercentage >= t.taskCompletedPercentage), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paginate Tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?page=1&limit=5"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 5);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(data.pagination.totalPages, Math.ceil(data.pagination.totalItems / data.pagination.limit));",
+                  "  equal(data.items.length, Math.min(data.pagination.totalItems, data.pagination.limit));",
+                  "  equal(data.items.every(t => !!t.taskId && Array.isArray(t.userIds) && Number.isInteger(t.taskCompletedPercentage)), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Validation and relationship protection",
+      "item": [
+        {
+          "name": "Invalid Task Validation [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskName\": \"  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected result', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Progress Combination [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskStatus\": \"Completed\",\n  \"taskCompletedPercentage\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected result', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'TASK_PROGRESS_CONFLICT');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Task Date Outside Project [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"startDate\": \"2026-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected result', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'TASK_DATE_OUTSIDE_PROJECT');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing Project [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projectId\": \"ffffffff-ffff-4fff-bfff-fffffffffff1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 and expected result', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'PROJECT_NOT_FOUND');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing Assigned User [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIds\": [\n    \"ffffffff-ffff-4fff-bfff-fffffffffff2\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 and expected result', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'ASSIGNED_USER_NOT_FOUND');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Assigned Project [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 and expected result', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'PROJECT_HAS_TASKS');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Assigned User [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/{{userId1}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 and expected result', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'USER_ASSIGNED_TO_TASKS');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conflicting Project Date Update [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endDate\": \"2027-01-09\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 and expected result', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'PROJECT_DATE_CONFLICT');",
+                  "  equal(data, undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Cleanup",
+      "item": [
+        {
+          "name": "Delete Test Task [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "description": "Keep taskId until Verify Deleted Task confirms the 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.id, id('taskId'));",
+                  "  equal(data.deleted, true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Deleted Task",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 and expected result', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(body.code, 'TASK_NOT_FOUND');",
+                  "  cv.set('taskId', '');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Test User 1 [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/{{userId1}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.id, id('userId1'));",
+                  "  equal(data.deleted, true);",
+                  "  cv.set('userId1', '');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Test User 2 [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/{{userId2}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.id, id('userId2'));",
+                  "  equal(data.deleted, true);",
+                  "  cv.set('userId2', '');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Test Project [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected result', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = key => cv.get(key);",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(data.id, id('projectId'));",
+                  "  equal(data.deleted, true);",
+                  "  cv.set('projectId', '');",
+                  "  cv.set('runId', '');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

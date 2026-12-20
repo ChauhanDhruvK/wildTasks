@@ -1,3 +1,5 @@
+const serializeRelationshipMutation = require('./relationshipMutations');
+const { DatabaseError } = require('../database/errors');
 const AppError = require('../utils/appError');
 const parseInput = require('../validators/parseInput');
 const {
@@ -41,17 +43,33 @@ function createProjectService({ projectRepository, taskRepository }) {
 
   async function updateProject(id, data) {
     const patch = parseInput(updateProjectSchema, data);
-    const existing = await getProjectById(id);
-    parseInput(projectDatesSchema, { ...existing, ...patch });
-    return mutateExisting(() => projectRepository.update(id, patch));
+    const touchesDates = patch.startDate !== undefined || patch.endDate !== undefined;
+
+    async function applyUpdate() {
+      const existing = await getProjectById(id);
+      const range = parseInput(projectDatesSchema, { ...existing, ...patch });
+      if (touchesDates) {
+        const tasks = await taskRepository.findByField('projectId', id);
+        for (const task of tasks) {
+          if (!projectDatesSchema.safeParse(task).success) throw new DatabaseError('INVALID_RECORD');
+          if (task.startDate < range.startDate || task.endDate > range.endDate) {
+            throw new AppError('PROJECT_DATE_CONFLICT');
+          }
+        }
+      }
+      return mutateExisting(() => projectRepository.update(id, patch));
+    }
+
+    return touchesDates ? serializeRelationshipMutation(applyUpdate) : applyUpdate();
   }
 
   async function deleteProject(id) {
-    await getProjectById(id);
-    // A cross-tab check and a delete are separate operations in Sheets.
-    const tasks = await taskRepository.findByField('projectId', id);
-    if (tasks.length) throw new AppError('PROJECT_HAS_TASKS');
-    return mutateExisting(() => projectRepository.delete(id));
+    return serializeRelationshipMutation(async () => {
+      await getProjectById(id);
+      const tasks = await taskRepository.findByField('projectId', id);
+      if (tasks.length) throw new AppError('PROJECT_HAS_TASKS');
+      return mutateExisting(() => projectRepository.delete(id));
+    });
   }
 
   return { getAllProjects, getProjectById, createProject, updateProject, deleteProject };

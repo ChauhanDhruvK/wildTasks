@@ -9,6 +9,9 @@ const { createProjectService } = require('./services/projectService');
 const { createUserRoutes } = require('./routes/userRoutes');
 const { createUserController } = require('./controllers/userController');
 const { createUserService } = require('./services/userService');
+const { createTaskRoutes } = require('./routes/taskRoutes');
+const { createTaskController } = require('./controllers/taskController');
+const { createTaskService } = require('./services/taskService');
 const { createRepositories } = require('./database/repositories');
 const { notFound, errorHandler } = require('./middleware/errors');
 
@@ -20,6 +23,13 @@ function projectRouter({ projects, tasks }) {
 function userRouter({ users, tasks }) {
   const service = createUserService({ userRepository: users, taskRepository: tasks });
   return createUserRoutes(createUserController(service));
+}
+
+function taskRouter({ tasks, projects, users }) {
+  const service = createTaskService({
+    taskRepository: tasks, projectRepository: projects, userRepository: users,
+  });
+  return createTaskRoutes(createTaskController(service));
 }
 
 function createApp({ repositories } = {}) {
@@ -42,6 +52,7 @@ function createApp({ repositories } = {}) {
   app.use('/api/health', healthRoutes);
   app.use('/api/projects', lazyRouter(projectRouter));
   app.use('/api/users', lazyRouter(userRouter));
+  app.use('/api/tasks', lazyRouter(taskRouter));
 
   app.use(notFound);
   app.use(errorHandler);

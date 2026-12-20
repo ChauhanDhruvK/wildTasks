@@ -1,10 +1,14 @@
 const alphabetical = new Intl.Collator('en', { sensitivity: 'base' });
 
-// Both APIs pass a freshly filtered array and validated sort and page options.
+// Callers pass a freshly filtered array and validated sort and page options.
 function sortAndPaginate(matches, { sortBy, sortOrder, page, limit }, primaryKey) {
   const direction = sortOrder === 'asc' ? 1 : -1;
   matches.sort((a, b) => {
-    const comparison = alphabetical.compare(a[sortBy], b[sortBy]);
+    const left = a[sortBy];
+    const right = b[sortBy];
+    const comparison = typeof left === 'number' && typeof right === 'number'
+      ? left - right
+      : alphabetical.compare(left, right);
     if (comparison) return direction * comparison;
     return a[primaryKey].localeCompare(b[primaryKey], 'en');
   });
