@@ -11,6 +11,7 @@ export class ApiError extends Error {
 }
 
 const messages = {
+  LOG_NOT_FOUND: 'This field log no longer exists. Refresh the field log list.',
   VALIDATION_ERROR: 'Check the highlighted fields.',
   TASK_NOT_FOUND: 'This task no longer exists. Refresh the task list.',
   TASK_DATE_OUTSIDE_PROJECT: 'The task dates must fall within the selected project dates.',

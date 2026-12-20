@@ -2,7 +2,11 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 11 — task management frontend
+## Phase 12 — field log management frontend
+
+Open [Field Logs](http://localhost:5173/logs) to record observations, survey numbers, optional coordinates and photo references. Read the [Windows walkthrough](docs/log-frontend-testing.md) before trying writes on the disposable `wildTasks_TEST` spreadsheet. The [Phase 12 report](docs/phase-12-report.md) includes verification results and screenshots. Keep this unauthenticated app on a trusted local computer.
+
+### Phase 11 — task management frontend
 
 Open [Tasks](http://localhost:5173/tasks) after starting both servers to plan activities, assign users and update progress. The [Windows walkthrough](docs/task-frontend-testing.md) covers a complete test on the disposable `wildTasks_TEST` spreadsheet. The [Phase 11 report](docs/phase-11-report.md) records offline and browser results. Use only a trusted local environment until authentication and authorization arrive in Phase 14.
 
@@ -16,7 +20,7 @@ Open [Projects](http://localhost:5173/projects) after starting both servers. The
 
 ### Phase 8 — frontend layout and application structure
 
-Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Field Logs remains a placeholder. Settings displays application information.
+Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Settings displays application information.
 
 ### Backend through Phase 7
 
@@ -87,7 +91,7 @@ Stop the Vite development server before previewing on the same port. Use the sam
 | `/projects` | Project list, search, filters, sorting, pagination and CRUD dialogs |
 | `/users` | User list, email or mobile search, type filter, sorting, pagination and CRUD dialogs |
 | `/tasks` | Task management, project and user selection, progress, filters and pagination |
-| `/logs` | Phase 12 placeholder |
+| `/logs` | Field observations, area and availability filters, sorting, pagination and CRUD dialogs |
 | `/settings` | Read-only application information |
 | Any other path | 404 and return link |
 
@@ -336,6 +340,16 @@ All task writes, project date changes, project deletion and user deletion share 
 
 Other processes, direct edits and external applications can change Sheets between checks and writes. There is no distributed lock or relational transaction. An ambiguous write may still take effect. Check the actual record before any retry.
 
+## Field Logs frontend
+
+`FieldLogsPage` uses `useLogs` and `usePagedList` for the current query. `services/logService.js` calls the five existing log endpoints through the shared no-store API client. It validates pagination, IDs, coordinates, photo references and deletion confirmation. `components/logs/` contains the responsive table and cards, filters, details, dialog, form and field rules. View and Edit read the latest record. Edit sends only changed fields, with coordinates always sent together.
+
+- Search by part of a text field, including description or survey number. After 300 ms the client queries the full dataset. Enter exact division, range or type values and choose **Apply filters**. **More filters** adds round, beat, village, survey number, subtype and location and photo availability. Matching ignores case. Sorting and pagination use Express. **Refresh** repeats the current query.
+- Administrative and observation categories are free text. Follow the [Phase 7 contract](#field-log-rest-api) and keep survey numbers as text. Use a pair of decimal numbers or leave both blank. Zero is valid. Clearing a saved location sends two empty strings.
+- **Use Current Location** asks the browser for one position only on request. Use HTTPS or localhost. Review the draft before saving. **Copy Coordinates** writes to the device clipboard only when chosen. Avoid real coordinates during tests. Keep observations out of logs and persistent storage.
+- Supply at most one HTTP(S) photo reference without credentials. There is no automatic photo download. Opening the link visits an external site. No file uploads, maps or tracking are provided.
+- The shared dialog hook prevents duplicate submissions and blocks dismissal while saving. Confirm the record before deleting. If a write is uncertain, refresh and verify before retrying. Automated checks use mocks or isolated repositories.
+
 ## Field log REST API
 
 Field observations are independent of projects, tasks and users. The API at `http://127.0.0.1:5000/api/logs` uses the existing `logs` repository and singular `log` tab. Field log responses include `Cache-Control: no-store`. Keep the server private and avoid sharing observation data or sensitive coordinates.
@@ -449,4 +463,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Projects, Users and Tasks have editing interfaces. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.
+The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Projects, Users, Tasks and Field Logs have editing interfaces. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.

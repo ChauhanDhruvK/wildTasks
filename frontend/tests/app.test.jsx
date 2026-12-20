@@ -45,7 +45,7 @@ it('redirects the root, shows the workspace and checks health only once under St
     .toEqual(['GET /api/health', 'GET /api/health/database'])
 })
 
-it('navigates the project, user and task lists and remaining placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
+it('navigates the project, user, task and field log lists and settings, updates the active link, title and breadcrumbs without rechecking health', async () => {
   const user = await start()
   fetch.mockResolvedValueOnce(Response.json({
     success: true, message: 'Projects retrieved successfully',
@@ -56,11 +56,11 @@ it('navigates the project, user and task lists and remaining placeholders, updat
     data: { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } },
   }))
   fetch.mockImplementation(async () => emptyList())
-  for (const [name, path, heading, phase] of [
+  for (const [name, path, heading] of [
     ['Projects', '/projects', 'Projects'],
     ['Users', '/users', 'Users'],
     ['Tasks', '/tasks', 'Tasks'],
-    ['Field Logs', '/logs', 'Field Log Management', 12],
+    ['Field Logs', '/logs', 'Field Logs'],
     ['Settings', '/settings', 'Settings'],
   ]) {
     const link = mainNav().getByRole('link', { name })
@@ -74,12 +74,12 @@ it('navigates the project, user and task lists and remaining placeholders, updat
     if (name === 'Projects') expect(await screen.findByText('No projects yet')).toBeTruthy()
     if (name === 'Users') expect(await screen.findByText('No users yet')).toBeTruthy()
     if (name === 'Tasks') expect(await screen.findByText('No tasks yet')).toBeTruthy()
-    if (phase) expect(screen.getByText(new RegExp('Phase ' + phase))).toBeTruthy()
+    if (name === 'Field Logs') expect(await screen.findByText('No field logs yet')).toBeTruthy()
   }
   expect(screen.getByText('Application information')).toBeTruthy()
   expect(fetch.mock.calls.map(([url]) => url.pathname))
     .toEqual(['/api/health', '/api/health/database', '/api/projects', '/api/users',
-      '/api/tasks', '/api/projects', '/api/users'])
+      '/api/tasks', '/api/projects', '/api/users', '/api/logs'])
 })
 
 it('keeps icon links accessible while collapsed and expands the sidebar again', async () => {
@@ -110,6 +110,7 @@ it('offers an accessible mobile drawer, returns focus on Escape and closes on na
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(document.activeElement).toBe(open)
   await user.click(open)
+  fetch.mockResolvedValueOnce(emptyList())
   await user.click(within(drawer()).getByRole('link', { name: 'Field Logs' }))
   expect(location.pathname).toBe('/logs')
   expect(screen.queryByRole('dialog')).toBeNull()

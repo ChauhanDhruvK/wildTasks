@@ -1,0 +1,98 @@
+.logs-page { display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; }
+.logs-page > :first-child button { min-height: 44px; }
+.log-panel { min-width: 0; container-type: inline-size; }
+.log-toolbar, .log-footer { padding: 18px 20px; font-size: 14px; }
+.log-toolbar { border-bottom: 1px solid var(--color-line); }
+.log-tools, .log-sort, .log-apply, .log-actions, .log-footer, .log-buttons {
+  display: flex; align-items: center; gap: 12px;
+}
+.log-toolbar :is(input,select), .log-sort button, .log-footer select {
+  height: 40px; min-width: 0; border: 1px solid #d7e1dc; border-radius: 9px;
+  padding-inline: 11px; width: 100%; text-overflow: ellipsis;
+}
+.log-toolbar input::placeholder { color: #61746e; }
+.log-search { flex: 1; max-width: 420px; position: relative; min-width: 0; }
+.log-search input { padding-inline: 38px 34px; }
+.log-search > svg { position: absolute; top: 11px; left: 12px; color: var(--color-muted); }
+.log-search button { position: absolute; top: 4px; right: 4px; padding: 8px; }
+.log-sort { margin-left: auto; gap: 0; }
+.log-sort label { white-space: nowrap; color: var(--color-muted); margin-right: 10px; }
+.log-sort select { width: 151px; border-radius: 9px 0 0 9px; }
+.log-sort button { width: 40px; border-radius: 0 9px 9px 0; margin-left: -1px; color: var(--color-primary); }
+.log-toolbar form { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 12px; }
+.log-filters, #log-extra:not([hidden]) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) auto; gap: 10px; }
+.log-filters { flex: 1; min-width: min(100%, 560px); }
+.log-filters button[aria-expanded=true] { background: #edf8f1; color: var(--color-forest); }
+#log-extra:not([hidden]) { width: 100%; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.log-apply { margin-left: auto; gap: 18px; }
+.log-apply button:first-child { min-height: 40px; }
+.log-table > div { border: none; border-radius: 0; }
+.log-table > div:focus-visible { outline-offset: -3px; }
+.log-table table { table-layout: fixed; }
+.log-table :is(td, th) { padding: 14px 8px; overflow-wrap: anywhere; }
+.log-table :is(td, th):first-child { padding-left: 20px; width: 20%; }
+.log-table th { font-size: 13px; color: #52675f; background: #f5f8f6; }
+.log-table th:nth-child(5) { width: 10%; }
+.log-table th:nth-child(6), .log-table th:nth-child(7) { width: 82px; }
+.log-table th:last-child { width: 131px; text-align: center; }
+.log-table tr:hover { background: #fafcfb; }
+.log-caption, .log-actions span { display: none; }
+.log-actions { gap: 0; justify-content: center; }
+.log-actions button { display: flex; align-items: center; padding: 10px; gap: 6px; border-radius: 8px; color: #445e53; }
+.log-actions button:last-child { color: #b34141; }
+.log-actions button:hover, .log-sort button:hover { background: #edf8f1; }
+.log-footer { border-top: 1px solid var(--color-line); color: var(--color-muted); flex-wrap: wrap; gap: 18px; }
+.log-footer select { width: 64px; height: 36px; }
+.log-footer strong { color: var(--color-ink); }
+.log-footer nav { margin-left: auto; }
+.log-footer nav button { min-height: 36px; padding: 7px 12px; }
+@container (width < 960px) {
+  .log-table table { display: block; }
+  .log-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .log-table tbody { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .log-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 16px 16px 6px; border: solid var(--color-line); border-width: 0 0 1px; }
+  .log-table tbody tr:nth-child(odd) { border-right-width: 1px; }
+  .log-table tr td:nth-child(n) { width: auto; padding: 0; }
+  .log-table td:first-child, .log-table td:last-child { grid-column: 1/-1; }
+  .log-table strong { font-size: 16px; }
+  .log-caption { display: block; margin-bottom: 3px; font-size: 12px; color: var(--color-muted); }
+  .log-actions { border-top: 1px solid var(--color-line); justify-content: space-between; }
+  .log-actions button { padding: 11px 4px; font-size: 13px; font-weight: 600; }
+  .log-actions span { display: inline; }
+  .log-footer { border: 0; }
+}
+@container (width < 660px) {
+  .log-tools, .log-filters, #log-extra:not([hidden]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .log-tools { grid-template-columns: minmax(0,1fr) 42px; }
+  .log-refresh { padding: 0; }
+  .log-refresh span { display: none; }
+  .log-search { max-width: none; }
+  .log-sort { grid-column: 1/-1; grid-row: 2; margin: 0; }
+  .log-sort select { flex: 1; }
+  .log-toolbar, .log-footer { padding: 12px; }
+  .log-toolbar form { gap: 9px; margin-top: 9px; }
+  .log-filters button { font-size: 13px; padding-inline: 4px; gap: 4px; }
+  .log-apply { width: 100%; justify-content: space-between; }
+  #log-extra input:last-of-type { grid-column: 1/-1; }
+  .log-table tbody { grid-template-columns: 1fr; }
+  .log-table tbody tr:nth-child(odd) { border-right: 0; }
+  .log-footer { gap: 10px; justify-content: space-between; font-size: 13px; }
+  .log-footer nav { width: 100%; gap: 4px; }
+  .log-footer nav button { padding-inline: 9px; }
+}
+.modal.log-modal { width: min(740px, calc(100vw - 32px)); overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.log-section { min-width: 0; margin-bottom: 18px; }
+.log-section :is(legend,h3) { font-weight: 700; color: var(--color-forest); margin-bottom: 10px; }
+.log-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 18px; }
+.log-grid > div { min-width: 0; }
+.log-grid dt { font-size: 13px; color: var(--color-muted); }
+.log-grid input { height: 40px; }
+.log-grid textarea { height: 72px; }
+.log-buttons { justify-content: flex-end; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--color-line); margin-top: 14px; }
+@media (max-width: 650px) {
+  .logs-page > :first-child { display: grid; gap: 12px; }
+  .logs-page > :first-child button { width: 100%; }
+  .log-grid { grid-template-columns: minmax(0,1fr); }
+  .log-buttons { gap: 8px; }
+  .log-buttons button { padding-inline: 9px; }
+}

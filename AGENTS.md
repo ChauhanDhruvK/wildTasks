@@ -94,3 +94,11 @@
 - Fetch fresh task details before editing. Mirror the [Phase 6 rules](README.md#task-rest-api) for inclusive project dates, free-text type, optional description and progress transitions. Keep entered dates when changing the project. Reopening a completed task as Hold or In progress requires an explicit 0–99. Frequency is metadata only.
 - Submit changed writable fields only. Require task-specific confirmation and verify the returned ID on deletion. Never cascade or automatically replay writes. Preserve drafts on correctable errors and keep ambiguous outcome guidance after dismissal.
 - Preserve the accessible table and cards, progress values, keyboard controls and focus management. Run both test suites and the frontend build. Use the [Phase 11 Windows guide](docs/task-frontend-testing.md) only on the disposable `wildTasks_TEST` file. Cloud tests must stay isolated. Start Phase 12 only after separate approval.
+
+## Field Log frontend rules from Phase 12
+
+- Keep `/logs` independent of projects, users and tasks. Use `services/logService.js`, shared API and response checks, `usePagedList` and `useRecordDialog`. Preserve the existing 13 fields and the original spreadsheet headers. Field log IDs are immutable.
+- Match the Phase 7 validators. Keep administrative areas and types free text, survey numbers as strings and coordinates as a numeric pair or two empty strings. Preserve zeros. Send changed fields only and both coordinates for any location change. Preserve explicit false availability filters.
+- Request a single position only after the user chooses capture. Keep manual entry, permission feedback and draft review. Never track location, embed third-party photos or store field data in browser storage or logs. Validate photo URLs and use opener and referrer protections. Keep no-store behavior.
+- Fetch fresh details for View and Edit. Require explicit named deletion, initial Cancel focus and response ID confirmation. Never replay a write automatically. Keep uncertain write warnings after dismissal.
+- Run both test suites and the frontend build. Use fictional observations and synthetic coordinates in isolated Cloud checks. Follow the [Windows guide](docs/log-frontend-testing.md) on the disposable test file. Keep the app on loopback and await separate approval before Phase 13.
