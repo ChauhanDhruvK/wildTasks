@@ -2,15 +2,19 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 7 — field log management API
+## Phase 8 — frontend layout and application structure
+
+Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. Projects, Users, Tasks, Field Logs and Settings are placeholders. The frontend makes only health requests.
+
+### Backend through Phase 7
 
 The backend provides project, user, task and field log REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
 
-The user confirmed local live verification of Phase 6 and chose to continue using the disposable `wildTasks_TEST` file in readwrite mode locally. Keep the original spreadsheet protected. The [Phase 7 report](docs/phase-07-report.md) records the isolated tests and status of live verification. See also [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md), [Phase 5](docs/phase-05-report.md) and [Phase 6](docs/phase-06-report.md).
+The user confirmed local live verification of Phases 6 and 7 and chose to continue using the disposable `wildTasks_TEST` file in readwrite mode locally. Keep the original spreadsheet protected. The [Phase 7 report](docs/phase-07-report.md) records the isolated tests and status of live verification. See also [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md), [Phase 5](docs/phase-05-report.md) and [Phase 6](docs/phase-06-report.md).
 
 ## Technology and architecture
 
-- **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router, Axios, and Lucide React are installed.
+- **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router handles nested routes, Lucide provides icons and the centralized HTTP client uses native Fetch. Assets and DM Sans are local.
 - **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project, user, task and field log routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
 - **Data layer** uses `googleapis` with GoogleAuth, a lazy, cached service account client and a scope selected by access mode. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
@@ -49,13 +53,50 @@ cd frontend
 npm run dev
 ```
 
-Open <http://localhost:5173>. Use this exact origin for the backend's default CORS policy. The frontend configuration reserves `http://localhost:5000/api` as the API base URL.
+Open <http://localhost:5173>. Use this exact origin for the backend's default CORS policy. Vite uses strict port 5173. The preferred public setting in `frontend/.env` is `VITE_API_URL=http://127.0.0.1:5000/api`. The app checks this first, then the older `VITE_API_BASE_URL`, then the loopback default. Use an absolute HTTP(S) URL ending in `/api`. Restart Vite after editing it. Every `VITE_*` value can appear in a browser bundle.
 
 To build and inspect the production bundle, run these commands in `frontend/`.
 
 ```sh
 npm run build
-npm run preview
+npm run preview -- --port 5173 --strictPort
+```
+
+Stop the Vite development server before previewing on the same port. Use the same localhost origin. A future static host must serve `index.html` for client-side routes.
+
+## Frontend foundation
+
+`frontend/src/main.jsx` mounts `App` with React Strict Mode. `routes/AppRoutes.jsx` renders each page in the shared `AppLayout` outlet. `config/navigation.js` supplies links, icons and labels to the sidebar, shortcuts, document title and breadcrumb. Route changes move focus to main content. The layout stays mounted, so navigation does not repeat the health checks.
+
+| Path | Current view |
+| --- | --- |
+| `/` | Redirect to `/dashboard` |
+| `/dashboard` | Welcome, four shortcuts and system status |
+| `/projects`, `/users`, `/tasks`, `/logs` | Phase 9, 10, 11 and 12 placeholders respectively |
+| `/settings` | Read-only application information |
+| Any other path | 404 and return link |
+
+### Shared UI
+
+- `index.css` holds Tailwind theme tokens, green navigation, pale surfaces, spacing, focus rings and reduced motion rules. The sticky 248px sidebar collapses to 84px. Below 1024px a modal drawer replaces it. Escape, the backdrop, the close button or navigation dismisses the drawer.
+- `components/layout/` holds navigation and the header. `components/common/` holds the page header, placeholder, connection status and rendering error boundary. `pages/` contains route views. Replace placeholders only when their phase is approved.
+- `components/ui/` provides buttons, cards, labelled inputs, textareas and selects, badges, progress, empty and error states, dialogs, a table and pagination. Use a visible label and supply `hint` or `error` for fields. Pass `open`, `title` and `onClose` to Modal. ConfirmDialog uses `onCancel` and `onConfirm` and initially focuses Cancel. Both use native modal focus containment.
+- DataTable accepts a caption, columns with `key`, `label` and optional `render(row)`, rows and a stable `rowKey`. Pagination takes one-based `page`, `totalPages` and `onPageChange`. StatusBadge uses exact project and task statuses, user types and frequencies from `config/statusConfig.js`. Unknown values use neutral styling. Labels convey meaning alongside color.
+
+### API and connection checks
+
+New modules should put REST calls in `services/` and consume them through hooks. Use the shared `services/apiClient.js`. For example, a cancellable read can use `await apiClient.get('health', { signal, timeout: 10000 })`. Paths are relative to the configured API root. The optional `query` object preserves zero and false and skips null and undefined. The client returns the full success envelope. Read the optional `data` property only when the endpoint supplies it.
+
+The client also supports `post(path, body, options)`, `put(path, body, options)` and `delete(path, options)`. It sends JSON, handles HTTP errors, timeouts, cancellation and malformed responses, and exposes safe `ApiError` properties `status`, `code`, `message` and `errors` for field validation. The default timeout is 10 seconds per request. It never retries. Verify the current record after any uncertain write outcome before considering another write.
+
+`hooks/useBackendHealth.js` owns one check per layout mount and explicit refresh. `services/healthService.js` checks `GET /api/health` first. Only after it succeeds does the client request `GET /api/health/database`. Both `connected` and `schemaValid` must be true for a healthy database. Failed or malformed database responses leave the backend marked connected. If the backend fails, the database is marked unchecked. Open the header status for details or use Refresh on the dashboard. Pending checks are cancelled on unmount or replacement. There is no quota-consuming background poll.
+
+Run the offline checks from the root. The frontend uses Vitest, jsdom and React Testing Library with mocked network calls. No credentials or running servers are needed.
+
+```sh
+npm test --prefix frontend
+npm test --prefix backend
+npm run build --prefix frontend
 ```
 
 ## Run the backend
@@ -368,4 +409,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user, task and field log endpoints. Maps, GPS tracking and photo uploads are outside Phase 7. There are no entity management pages, dashboard, notifications, automatic scheduling, login or authorization.
+The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Entity editing, analytics, maps, GPS tracking, photo uploads, notifications, automatic scheduling, login and authorization are unavailable. A successful health check does not establish write access.
