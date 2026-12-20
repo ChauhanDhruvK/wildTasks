@@ -4,8 +4,13 @@ const projectTones = [
 
 export const projectStatuses = projectTones.map(([status]) => status)
 
+export const userTypes = [
+  { value: 'user', label: 'User', tone: 'neutral' },
+  { value: 'admin', label: 'Admin', tone: 'blue' },
+]
+
 export const statusConfig = new Map([
   ...projectTones,
-  ['user', 'neutral'], ['admin', 'blue'],
+  ...userTypes.map(({ value, tone }) => [value, tone]),
   ['Daily', 'green'], ['Weekly', 'blue'], ['Monthly', 'amber'], ['Yearly', 'neutral'],
 ])

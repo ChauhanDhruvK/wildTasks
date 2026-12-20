@@ -228,3 +228,7 @@ After separate approval, the roadmap continues with Phase 10, User Management Fr
 ## 32. Final approval status
 
 **Awaiting user review.** The Phase 9 implementation is present in the working tree on `main`. GitHub remains at the Phase 8 commit. No commit or push is authorized by this request.
+
+## Subsequent Phase 9 verification on Windows — user confirmation
+
+The user confirmed successful project creation, viewing, editing and deletion, Google Sheets integration, form validation, responsive behavior, automated tests and the production build on Windows. This supplements the original Cloud verification above. The user continues to use the disposable `wildTasks_TEST` spreadsheet in readwrite mode for local development.

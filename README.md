@@ -2,13 +2,17 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 9 — project management frontend
+## Phase 10 — user management frontend
 
-Open [Projects](http://localhost:5173/projects) after starting both servers. The list, details, creation, editing and deletion use the existing Project REST API. Read the [Windows project walkthrough](docs/project-frontend-testing.md) before trying writes. Use only the disposable `wildTasks_TEST` spreadsheet. See the [Phase 9 report](docs/phase-09-report.md) for verification and screenshots.
+Open [Users](http://localhost:5173/users) to manage team contact details. The page uses all five existing User API endpoints. See the [Windows testing guide](docs/user-frontend-testing.md) for a safe walkthrough on `wildTasks_TEST` and the [Phase 10 report](docs/phase-10-report.md) for test results and screenshots. This remains a trusted local development application until Phase 14. User types grant no permissions.
+
+### Phase 9 — project management frontend
+
+Open [Projects](http://localhost:5173/projects) after starting both servers. The list, details, creation, editing and deletion use the existing Project REST API. Read the [Windows project walkthrough](docs/project-frontend-testing.md) before trying writes. Use only the disposable `wildTasks_TEST` spreadsheet. The user confirmed Phase 9 locally on Windows, including CRUD and Google Sheets integration. See the [Phase 9 report](docs/phase-09-report.md) for verification and screenshots.
 
 ### Phase 8 — frontend layout and application structure
 
-Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Users, Tasks, Field Logs and Settings remain placeholders.
+Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Tasks and Field Logs remain placeholders. Settings displays application information.
 
 ### Backend through Phase 7
 
@@ -77,7 +81,8 @@ Stop the Vite development server before previewing on the same port. Use the sam
 | `/` | Redirect to `/dashboard` |
 | `/dashboard` | Welcome, four shortcuts and system status |
 | `/projects` | Project list, search, filters, sorting, pagination and CRUD dialogs |
-| `/users`, `/tasks`, `/logs` | Phase 10, 11 and 12 placeholders respectively |
+| `/users` | User list, email or mobile search, type filter, sorting, pagination and CRUD dialogs |
+| `/tasks`, `/logs` | Phase 11 and 12 placeholders respectively |
 | `/settings` | Read-only application information |
 | Any other path | 404 and return link |
 
@@ -195,6 +200,15 @@ Try `GET /api/projects?search=forest&status=In%20progress&page=1&limit=10&sortBy
 One project scan supplies the filtered results, sorted by the requested field and then ascending UUID. Pagination includes `page`, `limit`, `totalItems` and `totalPages`. No matches means zero pages. A page past the end is empty and keeps the filtered totals.
 
 The API returns `success`, `message` and `data` on success. Project errors include a safe `code` and `message`. HTTP 400 validation failures include field errors. A missing project returns 404. Related tasks block deletion with HTTP 409 and `PROJECT_HAS_TASKS`. No tasks are deleted. Read-only or denied writes return 403. Unavailability, quota and schema failures return 503. Duplicate IDs and uncertain writes return 500. On `AMBIGUOUS_WRITE_RESULT`, check the current record state before any retry. For a lost create response, compare the test sheet with its starting state. Names alone can be ambiguous.
+
+## Users frontend
+
+- `pages/UsersPage.jsx` coordinates the list, dialogs and accessible notifications. `components/users/` holds the filters, responsive table, type badge, details, form, validation and dialog. Each UUID identifies a row. Below 740px the table becomes stacked cards with labelled View, Edit and Delete buttons. Long emails wrap.
+- `hooks/useUsers.js` uses the same `usePagedList` hook as Projects. Search waits about 300 ms. Express combines partial email or mobile matches with the selected type, then sorts and pages the entire result. Email ascending and 10 rows are the defaults. Mobile and type sorting, descending order and 25 or 50 rows are available. Criteria changes return to page 1. Clear filters resets the search and type. Refresh keeps usable results for the same query on failure.
+- `services/userService.js` calls the [User REST API](#user-rest-api) through `apiClient.js`. It checks record fields, IDs, pagination and deletion confirmations. `hooks/useRecordDialog.js` coordinates fresh details for View and Edit, cancellation, retries for reads and protection against repeated writes. Both hooks and the checks in `services/responseChecks.js` are shared with Projects.
+- `UserForm` trims and lowercases email, checks its format and 254-character limit, and keeps the trimmed telephone value as a string. Use 10 digits starting in 6–9 or a plus and 8–15 digits. Creation defaults to User. Edit sends only changed fields, with lowercase `user` or `admin` if the type changes. The backend owns the UUID and email uniqueness. Duplicate emails produce an inline error without losing the draft.
+- Deletion names the email and focuses Cancel first. An assigned user cannot be deleted. No tasks are changed. Success reloads the current query and corrects the page if needed. A timeout, interrupted write or uncertain confirmation requires a manual refresh and verification before retrying. No writes are replayed.
+- Contact data stays in React memory. Requests and user responses use `no-store`. Avoid recording request URLs, which can contain search terms, or sharing screenshots of real records. Keep both servers on loopback and use fictional data on the disposable spreadsheet for the [manual checks](docs/user-frontend-testing.md).
 
 ## User REST API
 
@@ -422,4 +436,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Only Projects has an editing interface. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.
+The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Projects and Users have editing interfaces. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.

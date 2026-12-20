@@ -35,15 +35,19 @@ it('redirects the root, shows the workspace and checks health only once under St
     .toEqual(['GET /api/health', 'GET /api/health/database'])
 })
 
-it('navigates the project list and remaining placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
+it('navigates the project and user lists and remaining placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
   const user = await start()
   fetch.mockResolvedValueOnce(Response.json({
     success: true, message: 'Projects retrieved successfully',
     data: { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } },
   }))
+  fetch.mockResolvedValueOnce(Response.json({
+    success: true, message: 'Users retrieved successfully',
+    data: { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } },
+  }))
   for (const [name, path, heading, phase] of [
     ['Projects', '/projects', 'Projects'],
-    ['Users', '/users', 'User Management', 10],
+    ['Users', '/users', 'Users'],
     ['Tasks', '/tasks', 'Task Management', 11],
     ['Field Logs', '/logs', 'Field Log Management', 12],
     ['Settings', '/settings', 'Settings'],
@@ -57,11 +61,12 @@ it('navigates the project list and remaining placeholders, updates the active li
     expect(link.getAttribute('aria-current')).toBe('page')
     expect(mainNav().getAllByRole('link', { current: 'page' })).toHaveLength(1)
     if (name === 'Projects') expect(await screen.findByText('No projects yet')).toBeTruthy()
+    if (name === 'Users') expect(await screen.findByText('No users yet')).toBeTruthy()
     if (phase) expect(screen.getByText(new RegExp('Phase ' + phase))).toBeTruthy()
   }
   expect(screen.getByText('Application information')).toBeTruthy()
   expect(fetch.mock.calls.map(([url]) => url.pathname))
-    .toEqual(['/api/health', '/api/health/database', '/api/projects'])
+    .toEqual(['/api/health', '/api/health/database', '/api/projects', '/api/users'])
 })
 
 it('keeps icon links accessible while collapsed and expands the sidebar again', async () => {

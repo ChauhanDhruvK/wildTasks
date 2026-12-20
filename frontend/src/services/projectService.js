@@ -1,4 +1,5 @@
 import apiClient, { ApiError } from './apiClient'
+import { confirmsDeletion, isPage } from './responseChecks'
 
 const path = id => 'projects/' + encodeURIComponent(id)
 
@@ -17,11 +18,7 @@ function checkProject(record, expectedId) {
 
 export async function getAllProjects(query, options) {
   const { data } = await apiClient.get('projects', { ...options, query })
-  const page = data?.pagination
-  if (!Array.isArray(data?.items) || !page
-    || ![page.page, page.limit, page.totalItems, page.totalPages].every(Number.isSafeInteger)
-    || page.page < 1 || page.limit < 1 || page.totalItems < 0
-    || page.totalPages !== Math.ceil(page.totalItems / page.limit)) invalidResponse()
+  if (!isPage(data)) invalidResponse()
   data.items.forEach(item => checkProject(item))
   return data
 }
@@ -43,6 +40,6 @@ export async function updateProject(id, changes, options) {
 
 export async function deleteProject(id, options) {
   const { data } = await apiClient.delete(path(id), options)
-  if (data?.id !== id || data.deleted !== true) invalidResponse()
+  if (!confirmsDeletion(data, id)) invalidResponse()
   return data
 }

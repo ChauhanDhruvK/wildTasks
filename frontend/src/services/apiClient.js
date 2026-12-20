@@ -12,6 +12,9 @@ export class ApiError extends Error {
 
 const messages = {
   VALIDATION_ERROR: 'Check the highlighted fields.',
+  USER_NOT_FOUND: 'This user no longer exists. Refresh the user list.',
+  DUPLICATE_EMAIL: 'This email address is already in use.',
+  USER_ASSIGNED_TO_TASKS: 'This user cannot be deleted because they are assigned to one or more tasks. Remove their task assignments before deleting the user.',
   PROJECT_NOT_FOUND: 'This project no longer exists. Refresh the project list.',
   PROJECT_HAS_TASKS: 'Cannot delete a project with associated tasks. Its tasks must be moved or removed first.',
   PROJECT_DATE_CONFLICT: 'Some tasks fall outside these dates. Choose dates that include all associated tasks.',
