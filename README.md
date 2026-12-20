@@ -2,9 +2,13 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 10 — user management frontend
+## Phase 11 — task management frontend
 
-Open [Users](http://localhost:5173/users) to manage team contact details. The page uses all five existing User API endpoints. See the [Windows testing guide](docs/user-frontend-testing.md) for a safe walkthrough on `wildTasks_TEST` and the [Phase 10 report](docs/phase-10-report.md) for test results and screenshots. This remains a trusted local development application until Phase 14. User types grant no permissions.
+Open [Tasks](http://localhost:5173/tasks) after starting both servers to plan activities, assign users and update progress. The [Windows walkthrough](docs/task-frontend-testing.md) covers a complete test on the disposable `wildTasks_TEST` spreadsheet. The [Phase 11 report](docs/phase-11-report.md) records offline and browser results. Use only a trusted local environment until authentication and authorization arrive in Phase 14.
+
+### Phase 10 — user management frontend
+
+Open [Users](http://localhost:5173/users) to manage team contact details. The page uses all five existing User API endpoints. See the [Windows testing guide](docs/user-frontend-testing.md) for a safe walkthrough on `wildTasks_TEST` and the [Phase 10 report](docs/phase-10-report.md) for test results and screenshots. This remains a trusted local development application until Phase 14. User types grant no permissions. The user confirmed the Phase 10 Windows checks, including Google Sheets integration and project regression testing.
 
 ### Phase 9 — project management frontend
 
@@ -12,7 +16,7 @@ Open [Projects](http://localhost:5173/projects) after starting both servers. The
 
 ### Phase 8 — frontend layout and application structure
 
-Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Tasks and Field Logs remain placeholders. Settings displays application information.
+Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the workspace and check navigation. The [Phase 8 report](docs/phase-08-report.md) includes desktop and mobile screenshots. The dashboard provides module links and separate API and database checks. The user confirmed Phase 8 locally on Windows, including Google Sheets connectivity. Field Logs remains a placeholder. Settings displays application information.
 
 ### Backend through Phase 7
 
@@ -82,7 +86,8 @@ Stop the Vite development server before previewing on the same port. Use the sam
 | `/dashboard` | Welcome, four shortcuts and system status |
 | `/projects` | Project list, search, filters, sorting, pagination and CRUD dialogs |
 | `/users` | User list, email or mobile search, type filter, sorting, pagination and CRUD dialogs |
-| `/tasks`, `/logs` | Phase 11 and 12 placeholders respectively |
+| `/tasks` | Task management, project and user selection, progress, filters and pagination |
+| `/logs` | Phase 12 placeholder |
 | `/settings` | Read-only application information |
 | Any other path | 404 and return link |
 
@@ -252,6 +257,14 @@ One repository scan supplies matching records and totals. Matching precedes sort
 A missing UUID returns 404 with `USER_NOT_FOUND`. A normalized email conflict returns 409 with `DUPLICATE_EMAIL`. Exact membership in a task's `userIds` array blocks deletion with 409 and `USER_ASSIGNED_TO_TASKS`. A failed task lookup also blocks deletion. No tasks are modified. Project and user routes share validation and database error handling. On `AMBIGUOUS_WRITE_RESULT`, verify the current row before any retry.
 
 The user service queues creation and email-changing updates across its instances in one Node.js process. Each queued operation checks existing addresses and waits for its write before releasing the next operation. Rejections release the queue too. The repository still handles physical writes in its own queue. Direct spreadsheet edits, other applications and multiple backend processes can bypass service-level uniqueness. Task assignments and user deletion now share a separate relationship queue.
+
+## Tasks frontend
+
+- `TasksPage.jsx` uses `useTasks` and the shared `usePagedList` for server-side queries. Search matches names, descriptions and types after 300 ms. Filter by project, status and frequency. Under **More filters**, choose an assigned user, enter an exact case-sensitive type or specify inclusive integer bounds, then choose **Apply filters**. Sort in either direction and choose 10, 25 or 50 rows per page. **Refresh** reloads tasks, projects and users.
+- `useTaskLookups` reads every page of projects and users in batches of up to 100. The table, filters and dialogs share these records in memory. A changing count, duplicate ID or failed read offers a retry. Missing references stay visible. Project names that repeat include a short ID suffix. The selected project's dates appear under its name.
+- `components/tasks/` holds the responsive table and cards, filters, progress display and dialogs. **View** and **Edit** fetch fresh data. Search assignees by email or mobile and select up to 100. Changing the search keeps selections. An edit sends the complete assignment array only if membership changes. **Clear assignments** sends `[]` when saved.
+- `taskFields.js` validates the [task contract](#task-rest-api) and [progress transitions](#status-and-completion). Changing projects rechecks both dates without moving them. Selecting Completed sets 100. Reopening as Hold or In progress requires an explicit 0–99. Frequency is descriptive only.
+- `services/taskService.js` uses the shared API client and checks the response, including the returned deletion ID. The shared dialog hook blocks duplicate submissions and dismissal during saves. After an uncertain write, refresh and verify before retrying. Never automatically repeat a mutation. Use fictional records with isolated repositories in Cloud. Keep task and contact data out of browser storage, logs and public deployments.
 
 ## Task REST API
 
@@ -436,4 +449,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Projects and Users have editing interfaces. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.
+The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Projects, Users and Tasks have editing interfaces. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.

@@ -10,13 +10,23 @@ const backend = () => Response.json({ success: true, message: 'wildTasks backend
 const database = () => Response.json({
   success: true, message: 'Database ready', data: { connected: true, schemaValid: true },
 })
+const emptyList = () => Response.json({
+  success: true, message: 'Retrieved successfully',
+  data: { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } },
+})
 const mainNav = () => within(screen.getByRole('navigation', { name: 'Main navigation' }))
 const connected = /Backend and database connected/
 const connection = name => screen.findByRole('button', { name })
 
 async function start(path = '/') {
   window.history.replaceState(null, '', path)
-  fetch.mockResolvedValueOnce(backend()).mockResolvedValueOnce(database())
+  if (path === '/tasks') {
+    fetch.mockImplementation(async url => {
+      if (url.pathname === '/api/health') return backend()
+      if (url.pathname === '/api/health/database') return database()
+      return emptyList()
+    })
+  } else fetch.mockResolvedValueOnce(backend()).mockResolvedValueOnce(database())
   render(<StrictMode><App /></StrictMode>)
   await connection(connected)
   return userEvent.setup()
@@ -35,7 +45,7 @@ it('redirects the root, shows the workspace and checks health only once under St
     .toEqual(['GET /api/health', 'GET /api/health/database'])
 })
 
-it('navigates the project and user lists and remaining placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
+it('navigates the project, user and task lists and remaining placeholders, updates the active link, title and breadcrumbs without rechecking health', async () => {
   const user = await start()
   fetch.mockResolvedValueOnce(Response.json({
     success: true, message: 'Projects retrieved successfully',
@@ -45,10 +55,11 @@ it('navigates the project and user lists and remaining placeholders, updates the
     success: true, message: 'Users retrieved successfully',
     data: { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } },
   }))
+  fetch.mockImplementation(async () => emptyList())
   for (const [name, path, heading, phase] of [
     ['Projects', '/projects', 'Projects'],
     ['Users', '/users', 'Users'],
-    ['Tasks', '/tasks', 'Task Management', 11],
+    ['Tasks', '/tasks', 'Tasks'],
     ['Field Logs', '/logs', 'Field Log Management', 12],
     ['Settings', '/settings', 'Settings'],
   ]) {
@@ -62,11 +73,13 @@ it('navigates the project and user lists and remaining placeholders, updates the
     expect(mainNav().getAllByRole('link', { current: 'page' })).toHaveLength(1)
     if (name === 'Projects') expect(await screen.findByText('No projects yet')).toBeTruthy()
     if (name === 'Users') expect(await screen.findByText('No users yet')).toBeTruthy()
+    if (name === 'Tasks') expect(await screen.findByText('No tasks yet')).toBeTruthy()
     if (phase) expect(screen.getByText(new RegExp('Phase ' + phase))).toBeTruthy()
   }
   expect(screen.getByText('Application information')).toBeTruthy()
   expect(fetch.mock.calls.map(([url]) => url.pathname))
-    .toEqual(['/api/health', '/api/health/database', '/api/projects', '/api/users'])
+    .toEqual(['/api/health', '/api/health/database', '/api/projects', '/api/users',
+      '/api/tasks', '/api/projects', '/api/users'])
 })
 
 it('keeps icon links accessible while collapsed and expands the sidebar again', async () => {

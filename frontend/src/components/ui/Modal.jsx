@@ -32,11 +32,11 @@ export function DialogSurface({ children, onClose, initialFocus, ...props }) {
   )
 }
 
-export default function Modal({ open, onClose, title, children, initialFocus, descriptionId, role = 'dialog', busy = false }) {
+export default function Modal({ open, onClose, title, children, initialFocus, descriptionId, role = 'dialog', busy = false, className = '' }) {
   const heading = useId()
   if (!open) return null
   return (
-    <DialogSurface className="modal" aria-labelledby={heading} aria-describedby={descriptionId} role={role}
+    <DialogSurface className={'modal ' + className} aria-labelledby={heading} aria-describedby={descriptionId} role={role}
       onClose={() => { if (!busy) onClose() }} initialFocus={initialFocus}>
       <div className="p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">

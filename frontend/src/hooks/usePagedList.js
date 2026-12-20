@@ -1,9 +1,10 @@
 import { useEffect, useReducer, useState } from 'react'
 
-// Both list endpoints accept one exact filter alongside the common page and sort fields.
-export default function usePagedList(loadPage, { filterKey, sortBy }) {
+// Simple lists have one filter. Tasks supplies several, including zero-valued bounds.
+export default function usePagedList(loadPage, { filterKey, filterKeys = [filterKey], sortBy }) {
+  const emptyFilters = Object.fromEntries(filterKeys.map(key => [key, '']))
   const [query, setQuery] = useState({
-    search: '', [filterKey]: '', page: 1, limit: 10, sortBy, sortOrder: 'asc',
+    search: '', ...emptyFilters, page: 1, limit: 10, sortBy, sortOrder: 'asc',
   })
   const [search, setSearch] = useState('')
   const [result, setResult] = useState({})
@@ -17,7 +18,7 @@ export default function usePagedList(loadPage, { filterKey, sortBy }) {
 
   function clearFilters() {
     setSearch('')
-    change({ search: '', [filterKey]: '' })
+    change({ search: '', ...emptyFilters })
   }
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function usePagedList(loadPage, { filterKey, sortBy }) {
     const { signal } = controller
     async function load() {
       if (signal.aborted) return
-      const params = { ...query, search: query.search || undefined, [filterKey]: query[filterKey] || undefined }
+      const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''))
       try {
         const data = await loadPage(params, { signal })
         if (signal.aborted) return
@@ -52,7 +53,7 @@ export default function usePagedList(loadPage, { filterKey, sortBy }) {
     }
     queueMicrotask(load)
     return () => controller.abort()
-  }, [query, revision, debouncing, filterKey, loadPage])
+  }, [query, revision, debouncing, loadPage])
 
   const data = result.query === query ? result.data : undefined
   const loading = debouncing || result.query !== query || revision !== result.revision

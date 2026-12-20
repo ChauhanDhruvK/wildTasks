@@ -237,3 +237,7 @@ After Phase 10 review and local verification, the next roadmap item is Phase 11,
 ## 33. Final approval status
 
 **Awaiting user review and approval.** Changes remain unstaged and uncommitted. Nothing has been pushed. No work on Phase 11 has begun.
+
+## Subsequent Windows verification confirmed by the user
+
+The user reported successful Phase 10 user CRUD and Google Sheets integration on Windows, including duplicate email protection, validation, responsive behavior, Project Management regression checks, automated tests and the production build. This is a subsequent local result. The original Cloud results above remain unchanged. The user continues to use the disposable `wildTasks_TEST` file in local readwrite mode.
