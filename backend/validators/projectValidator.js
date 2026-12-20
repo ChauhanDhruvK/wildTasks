@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const listQuery = require('./listQuery');
 const { projects } = require('../database/schemas/sheetSchemas');
 
 const statuses = projects.fields.status.options;
@@ -39,25 +40,12 @@ const projectIdSchema = z.strictObject({
   id: z.uuid({ error: 'Use a valid project UUID.' }),
 });
 
-function positiveInteger(max = Number.MAX_SAFE_INTEGER) {
-  const error = max === Number.MAX_SAFE_INTEGER
-    ? 'Use a positive integer.'
-    : 'Use an integer from 1 to ' + max + '.';
-  return z.preprocess(
-    (value) => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value,
-    z.int({ error }).positive({ error }).max(max, { error }),
-  );
-}
-
 const listProjectsSchema = z.strictObject({
-  search: z.string({ error: 'Use a single search string.' }).trim().optional(),
+  ...listQuery,
   status: status.optional(),
-  page: positiveInteger().default(1),
-  limit: positiveInteger(100).default(10),
   sortBy: z.enum(['projectName', 'status', 'startDate', 'endDate'], {
     error: 'Sort by projectName, status, startDate or endDate.',
   }).default('projectName'),
-  sortOrder: z.enum(['asc', 'desc'], { error: 'Use asc or desc.' }).default('asc'),
 });
 
 module.exports = {

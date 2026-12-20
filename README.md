@@ -2,19 +2,19 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 4 — project management API
+## Phase 5 — user management API
 
-The local backend supports project CRUD, search, status filtering, sorting and pagination. It uses the existing Google Sheets repositories in **read-only mode by default**. The home page and both health routes are unchanged. Authentication and authorization are planned for Phase 14. **Keep the API on loopback and use a separate spreadsheet for manual write tests.**
+The backend provides project and user REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
 
-The user verified Phase 3 read-only connectivity, all four schemas and repository reads on Windows. Live writes remain unverified. See the [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md) and [Phase 4](docs/phase-04-report.md) reports for results by environment.
+The user confirmed Phase 4 project CRUD on Windows, successful schema validation, spreadsheet integrity and restoration of the original readonly configuration. The Phase 5 automated tests use isolated data. See the [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md) and [Phase 5](docs/phase-05-report.md) reports for results by environment.
 
 ## Technology and architecture
 
 - **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router, Axios, and Lucide React are installed.
-- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
+- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project and user routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
 - **Data layer** uses `googleapis` with GoogleAuth, a lazy, cached service account client and a scope selected by access mode. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
-Project routes validate inputs with Zod. Controllers pass parsed data to the project service, which handles business rules through injected project and task repositories. The service uses logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
+Project and user routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
 
 ## Installation
 
@@ -97,7 +97,7 @@ npm run db:check --prefix backend
 npm run db:repositories --prefix backend
 ```
 
-Tests use mocks. The separate `db:check` command requests live metadata and the first row of each expected tab. The separate `db:repositories` command maps existing rows and checks record counts and blank-ID exclusion. It prints only counts and safe status messages. Both commands always use read-only access and exit with 0 on success or 1 on failure.
+Tests use mocks. The separate `db:check` command requests live metadata and the first row of each expected tab. The separate `db:repositories` command maps existing rows and checks record counts and blank-ID exclusion. It prints only counts and safe status messages. Both commands always use read-only access and exit with 0 on success or 1 on failure. The fixed read-only message from `db:check` describes the check itself. Neither command verifies write permission.
 
 With the backend running, open <http://127.0.0.1:5000/api/health/database>. HTTP 200 confirms connectivity and matching headers. HTTP 503 with `connected: false` indicates an unavailable database. HTTP 503 with `connected: true` indicates missing tabs or mismatched headers. The application endpoint at <http://127.0.0.1:5000/api/health> stays independent.
 
@@ -142,6 +142,48 @@ One project scan supplies the filtered results, sorted by the requested field an
 
 The API returns `success`, `message` and `data` on success. Project errors include a safe `code` and `message`. HTTP 400 validation failures include field errors. A missing project returns 404. Related tasks block deletion with HTTP 409 and `PROJECT_HAS_TASKS`. No tasks are deleted. Read-only or denied writes return 403. Unavailability, quota and schema failures return 503. Duplicate IDs and uncertain writes return 500. On `AMBIGUOUS_WRITE_RESULT`, check the current record state before any retry. For a lost create response, compare the test sheet with its starting state. Names alone can be ambiguous.
 
+## User REST API
+
+Use the [Phase 5 Postman collection](docs/postman/wildTasks-phase-05.postman_collection.json) with the [Windows testing guide](docs/user-api-testing.md). The guide uses temporary PowerShell settings for a disposable file. Keep the original spreadsheet readonly. Avoid sharing user responses, which contain contact information.
+
+| Method and path | Success | Behavior |
+| --- | --- | --- |
+| `GET /api/users` | 200 | Returns `data.items` and `data.pagination`, excluding blank-ID references |
+| `GET /api/users/:id` | 200 | Retrieves a user by UUID |
+| `POST /api/users` | 201 | Returns the stored user and a generated UUID |
+| `PUT /api/users/:id` | 200 | Applies only supplied writable fields |
+| `DELETE /api/users/:id` | 200 | Returns `data: { id, deleted: true }` for an eligible user |
+
+A minimal JSON creation request for the disposable test spreadsheet is shown below.
+
+```json
+{
+  "email": "test.user@example.com",
+  "mobile": "+12025550123"
+}
+```
+
+- Supply a valid email of up to 254 characters after trimming and lowercasing. Duplicate checks normalize stored values too. Mobile numbers can repeat.
+- Send `mobile` as a string. After trimming, accept a 10-digit Indian number starting with 6–9 or `+` followed by 8–15 digits. Keep all digits and the plus sign. Use no embedded spaces, dashes or parentheses.
+- The optional `type` is `user` or `admin`. POST defaults to `user`. **Type is metadata only** and grants no privileges. No password or login fields are supported.
+- PUT requires at least one supplied field, for example `{"mobile":"+12025550124"}`. It preserves omitted fields and allows the current email. Never send `userId` in a body. Unknown fields are rejected.
+
+Try `GET /api/users?search=example&type=user&page=1&limit=5&sortBy=email&sortOrder=desc`. Only the list route accepts query parameters. Unknown and repeated keys produce HTTP 400.
+
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| `search` | Case-insensitive email substring or partial mobile string. Encode a literal plus as `%2B`. | All users |
+| `type` | Exact `user` or `admin` | Both types |
+| `page` | Positive integer | 1 |
+| `limit` | Integer from 1 to 100 | 10 |
+| `sortBy` | `email`, `mobile` or `type` | `email` |
+| `sortOrder` | `asc` or `desc` | `asc` |
+
+One repository scan supplies matching records and totals. Matching precedes sorting and pagination. Equal values use ascending `userId`. Empty results return HTTP 200 with zero pages. Pagination contains `page`, `limit`, `totalItems` and `totalPages`.
+
+A missing UUID returns 404 with `USER_NOT_FOUND`. A normalized email conflict returns 409 with `DUPLICATE_EMAIL`. Exact membership in a task's `userIds` array blocks deletion with 409 and `USER_ASSIGNED_TO_TASKS`. A failed task lookup also blocks deletion. No tasks are modified. Project and user routes share validation and database error handling. On `AMBIGUOUS_WRITE_RESULT`, verify the current row before any retry.
+
+The user service queues creation and email-changing updates across its instances in one Node.js process. Each queued operation checks existing addresses and waits for its write before releasing the next operation. Rejections release the queue too. The repository still handles physical writes in its own queue. Direct spreadsheet edits, other applications and multiple backend processes can bypass service-level uniqueness. A concurrent task assignment can race the separate user deletion check.
 
 ## Repository contract
 
@@ -185,4 +227,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command. The project service checks tasks before deleting a project. The task lookup and deletion are separate operations. Concurrent task creation, external edits or another backend instance can race with this check. The same limitation applies to reading and validating dates before an update. The local write queue cannot make these steps transactional.
 
-This phase includes only project endpoints and health checks. There are no task, user or field log APIs, application login or project management frontend pages.
+This phase includes health, project and user endpoints. Task management is planned for Phase 6 and field log management for Phase 7. Neither is implemented. There are no user management pages, dashboard or application login.

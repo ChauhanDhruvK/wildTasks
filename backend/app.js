@@ -6,6 +6,9 @@ const healthRoutes = require('./routes/healthRoutes');
 const { createProjectRoutes } = require('./routes/projectRoutes');
 const { createProjectController } = require('./controllers/projectController');
 const { createProjectService } = require('./services/projectService');
+const { createUserRoutes } = require('./routes/userRoutes');
+const { createUserController } = require('./controllers/userController');
+const { createUserService } = require('./services/userService');
 const { createRepositories } = require('./database/repositories');
 const { notFound, errorHandler } = require('./middleware/errors');
 
@@ -14,20 +17,31 @@ function projectRouter({ projects, tasks }) {
   return createProjectRoutes(createProjectController(service));
 }
 
+function userRouter({ users, tasks }) {
+  const service = createUserService({ userRepository: users, taskRepository: tasks });
+  return createUserRoutes(createUserController(service));
+}
+
 function createApp({ repositories } = {}) {
   const app = express();
-  let projects;
+
+  // Each router resolves only its dependencies, sharing one repository factory per app.
+  function lazyRouter(build) {
+    let router;
+    return (req, res, next) => {
+      repositories ??= createRepositories();
+      router ??= build(repositories);
+      return router(req, res, next);
+    };
+  }
 
   app.use(helmet());
   app.use(cors({ origin: [FRONTEND_URL] }));
   app.use(express.json());
 
   app.use('/api/health', healthRoutes);
-  app.use('/api/projects', (req, res, next) => {
-    // Health checks and startup never need the repository factory.
-    projects ??= projectRouter(repositories ?? createRepositories());
-    return projects(req, res, next);
-  });
+  app.use('/api/projects', lazyRouter(projectRouter));
+  app.use('/api/users', lazyRouter(userRouter));
 
   app.use(notFound);
   app.use(errorHandler);

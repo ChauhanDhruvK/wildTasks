@@ -3,31 +3,19 @@ const parseInput = require('../validators/parseInput');
 const {
   createProjectSchema, updateProjectSchema, projectDatesSchema, projectIdSchema, listProjectsSchema,
 } = require('../validators/projectValidator');
-
-const alphabetical = new Intl.Collator('en', { sensitivity: 'base' });
+const sortAndPaginate = require('../utils/sortAndPaginate');
 
 function createProjectService({ projectRepository, taskRepository }) {
   async function getAllProjects(query = {}) {
-    const { search, status, page, limit, sortBy, sortOrder } = parseInput(listProjectsSchema, query);
+    const options = parseInput(listProjectsSchema, query);
+    const { search, status } = options;
     const term = search?.toLowerCase();
     const projects = await projectRepository.getAll();
     const matches = projects.filter((project) =>
       (!status || project.status === status)
       && (!term || project.projectName.toLowerCase().includes(term)));
 
-    const direction = sortOrder === 'asc' ? 1 : -1;
-    matches.sort((a, b) => {
-      const comparison = alphabetical.compare(a[sortBy], b[sortBy]);
-      if (comparison) return direction * comparison;
-      // Always break ties by ascending ID, independent of the sheet's row order.
-      return a.projectId.localeCompare(b.projectId, 'en');
-    });
-
-    const offset = (page - 1) * limit;
-    return {
-      items: matches.slice(offset, offset + limit),
-      pagination: { page, limit, totalItems: matches.length, totalPages: Math.ceil(matches.length / limit) },
-    };
+    return sortAndPaginate(matches, options, 'projectId');
   }
 
   async function getProjectById(id) {

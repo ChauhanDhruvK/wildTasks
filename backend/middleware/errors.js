@@ -4,7 +4,14 @@ const { NODE_ENV } = require('../config/env');
 const { DatabaseError } = require('../database/errors');
 const AppError = require('../utils/appError');
 
-const appStatuses = { VALIDATION_ERROR: 400, PROJECT_NOT_FOUND: 404, PROJECT_HAS_TASKS: 409 };
+const appStatuses = {
+  VALIDATION_ERROR: 400,
+  PROJECT_NOT_FOUND: 404,
+  PROJECT_HAS_TASKS: 409,
+  USER_NOT_FOUND: 404,
+  DUPLICATE_EMAIL: 409,
+  USER_ASSIGNED_TO_TASKS: 409,
+};
 const databaseResponses = {
   DATABASE_READ_ONLY: [403, 'Database is read-only'],
   PERMISSION_DENIED: [403, 'Database access denied'],

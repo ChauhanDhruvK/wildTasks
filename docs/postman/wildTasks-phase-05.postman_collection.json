@@ -1,0 +1,525 @@
+{
+  "info": {
+    "name": "wildTasks Phase 5 — User API",
+    "description": "Use a disposable spreadsheet only. Check the backend target and send requests individually in order. Never run this collection against the original spreadsheet. See docs/user-api-testing.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "type": "string",
+      "value": "http://127.0.0.1:5000"
+    },
+    {
+      "key": "userId",
+      "type": "string",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Application Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health",
+        "description": "Check the server on localhost."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.message).to.eql('wildTasks backend is running');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Database Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health/database",
+        "description": "Read-only metadata and header checks. These do not establish write permission."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.data.connected).to.eql(true);",
+              "  pm.expect(result.data.schemaValid).to.eql(true);",
+              "  pm.expect(result.data.sheets.length).to.eql(4);",
+              "  pm.expect(result.data.sheets.every(sheet => sheet.schemaValid)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get All Users",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/users",
+        "description": "An empty first page is valid. Blank-ID reference rows must be absent."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  const { items, pagination } = result.data;",
+              "  pm.expect(Array.isArray(items)).to.eql(true);",
+              "  pm.expect(pagination.page).to.eql(1);",
+              "  pm.expect(pagination.limit).to.eql(10);",
+              "  pm.expect(Number.isInteger(pagination.totalItems)).to.eql(true);",
+              "  pm.expect(pagination.totalPages).to.eql(Math.ceil(pagination.totalItems / pagination.limit));",
+              "  pm.expect(items.length).to.eql(Math.min(pagination.totalItems, pagination.limit));",
+              "  pm.expect(items.every(u => typeof u.userId === 'string' && u.userId.trim() !== '' && typeof u.email === 'string' && typeof u.mobile === 'string' && ['user','admin'].includes(u.type))).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create User [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "description": "Confirm the target is a disposable test spreadsheet first. Send once to save the UUID of this fictional user.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"test.user@example.com\",\n  \"mobile\": \"+12025550123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('userId') || pm.collectionVariables.get('userId')) {",
+              "  console.warn('Check the existing captured test user before creating another.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201 and expected JSON response', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.data.userId).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+              "  pm.expect(result.data.email).to.eql('test.user@example.com');",
+              "  pm.expect(result.data.type).to.eql('user');",
+              "  pm.expect(result.data.mobile).to.eql('+12025550123');",
+              "  pm.collectionVariables.set('userId', result.data.userId);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get User By ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/users/{{userId}}",
+        "description": "Retrieve only the test user just created."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const captured = pm.collectionVariables.get('userId');",
+              "if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(captured) || pm.variables.get('userId') !== captured) {",
+              "  console.warn('Skipped. Use the UUID captured by Create User on the test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.data.userId).to.eql(pm.collectionVariables.get('userId'));",
+              "  pm.expect(result.data.email).to.eql('test.user@example.com');",
+              "  pm.expect(result.data.type).to.eql('user');",
+              "  pm.expect(typeof result.data.mobile).to.eql('string');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update User [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/users/{{userId}}",
+        "description": "Verify the captured test UUID. This partial PUT changes only the mobile number.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mobile\": \"+12025550124\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const captured = pm.collectionVariables.get('userId');",
+              "if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(captured) || pm.variables.get('userId') !== captured) {",
+              "  console.warn('Skipped. Use the UUID captured by Create User on the test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.data.userId).to.eql(pm.collectionVariables.get('userId'));",
+              "  pm.expect(result.data.email).to.eql('test.user@example.com');",
+              "  pm.expect(result.data.type).to.eql('user');",
+              "  pm.expect(result.data.mobile).to.eql('+12025550124');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search Users By Email",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/users?search=TEST.USER",
+        "description": "Case-insensitive partial email search."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  const { items, pagination } = result.data;",
+              "  pm.expect(Array.isArray(items)).to.eql(true);",
+              "  pm.expect(pagination.page).to.eql(1);",
+              "  pm.expect(pagination.limit).to.eql(10);",
+              "  pm.expect(Number.isInteger(pagination.totalItems)).to.eql(true);",
+              "  pm.expect(pagination.totalPages).to.eql(Math.ceil(pagination.totalItems / pagination.limit));",
+              "  pm.expect(items.length).to.eql(Math.min(pagination.totalItems, pagination.limit));",
+              "  pm.expect(items.every(u => typeof u.userId === 'string' && u.userId.trim() !== '' && typeof u.email === 'string' && typeof u.mobile === 'string' && ['user','admin'].includes(u.type))).to.eql(true);",
+              "  pm.expect(items.every(u => u.email.toLowerCase().includes('test.user'))).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search Users By Mobile",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/users?search=5550124",
+        "description": "Search for the updated fictional number by its last seven digits."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  const { items, pagination } = result.data;",
+              "  pm.expect(Array.isArray(items)).to.eql(true);",
+              "  pm.expect(pagination.page).to.eql(1);",
+              "  pm.expect(pagination.limit).to.eql(10);",
+              "  pm.expect(Number.isInteger(pagination.totalItems)).to.eql(true);",
+              "  pm.expect(pagination.totalPages).to.eql(Math.ceil(pagination.totalItems / pagination.limit));",
+              "  pm.expect(items.length).to.eql(Math.min(pagination.totalItems, pagination.limit));",
+              "  pm.expect(items.every(u => typeof u.userId === 'string' && u.userId.trim() !== '' && typeof u.email === 'string' && typeof u.mobile === 'string' && ['user','admin'].includes(u.type))).to.eql(true);",
+              "  pm.expect(items.every(u => u.mobile.includes('5550124'))).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter Users By Type",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/users?type=user",
+        "description": "Exact type match. Type is metadata only."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  const { items, pagination } = result.data;",
+              "  pm.expect(Array.isArray(items)).to.eql(true);",
+              "  pm.expect(pagination.page).to.eql(1);",
+              "  pm.expect(pagination.limit).to.eql(10);",
+              "  pm.expect(Number.isInteger(pagination.totalItems)).to.eql(true);",
+              "  pm.expect(pagination.totalPages).to.eql(Math.ceil(pagination.totalItems / pagination.limit));",
+              "  pm.expect(items.length).to.eql(Math.min(pagination.totalItems, pagination.limit));",
+              "  pm.expect(items.every(u => typeof u.userId === 'string' && u.userId.trim() !== '' && typeof u.email === 'string' && typeof u.mobile === 'string' && ['user','admin'].includes(u.type))).to.eql(true);",
+              "  pm.expect(items.every(u => u.type === 'user')).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Paginate Users",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/users?page=1&limit=5&sortBy=email&sortOrder=desc",
+        "description": "First five users in descending email order."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  const { items, pagination } = result.data;",
+              "  pm.expect(Array.isArray(items)).to.eql(true);",
+              "  pm.expect(pagination.page).to.eql(1);",
+              "  pm.expect(pagination.limit).to.eql(5);",
+              "  pm.expect(Number.isInteger(pagination.totalItems)).to.eql(true);",
+              "  pm.expect(pagination.totalPages).to.eql(Math.ceil(pagination.totalItems / pagination.limit));",
+              "  pm.expect(items.length).to.eql(Math.min(pagination.totalItems, pagination.limit));",
+              "  pm.expect(items.every(u => typeof u.userId === 'string' && u.userId.trim() !== '' && typeof u.email === 'string' && typeof u.mobile === 'string' && ['user','admin'].includes(u.type))).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate Email Validation [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "description": "Run only while the captured test user still exists. A case and whitespace variant should return 409 and preserve the original UUID.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"  TEST.USER@Example.COM  \",\n  \"mobile\": \"+12025550125\",\n  \"type\": \"admin\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const captured = pm.collectionVariables.get('userId');",
+              "if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(captured) || pm.variables.get('userId') !== captured) {",
+              "  console.warn('Skipped. Use the UUID captured by Create User on the test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409 and expected JSON response', function () {",
+              "  pm.response.to.have.status(409);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(false);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.code).to.eql('DUPLICATE_EMAIL');",
+              "  pm.expect(pm.collectionVariables.get('userId')).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid User Validation [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "description": "Expect HTTP 400 with field errors. No record should be created.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"invalid-address\",\n  \"mobile\": \"invalid-number\",\n  \"type\": \"unsupported\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400 and expected JSON response', function () {",
+              "  pm.response.to.have.status(400);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(false);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.code).to.eql('VALIDATION_ERROR');",
+              "  pm.expect(Array.isArray(result.errors) && result.errors.length > 0).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete User [TEST SPREADSHEET ONLY]",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/users/{{userId}}",
+        "description": "Delete only after matching the captured ID to the fictional row you created in the disposable spreadsheet."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const captured = pm.collectionVariables.get('userId');",
+              "if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(captured) || pm.variables.get('userId') !== captured) {",
+              "  console.warn('Skipped. Use the UUID captured by Create User on the test spreadsheet.');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected JSON response', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const result = pm.response.json();",
+              "  pm.expect(result.success).to.eql(true);",
+              "  pm.expect(typeof result.message).to.eql('string');",
+              "  pm.expect(result.data.deleted).to.eql(true);",
+              "  pm.expect(result.data.id).to.eql(pm.collectionVariables.get('userId'));",
+              "  pm.collectionVariables.set('userId', '');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

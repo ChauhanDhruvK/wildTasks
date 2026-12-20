@@ -212,3 +212,9 @@ wildTasks/
 ## 25. Recommended next phase
 
 First verify the project lifecycle manually on an isolated test spreadsheet. In a separately approved phase, consider task management with project-reference validation and tests for concurrent assignment and deletion. Phase 5 has not started.
+
+## Subsequent Phase 4 verification on Windows — user confirmation
+
+The user reported that all 137 backend tests also passed on their Windows laptop. They confirmed Google Sheets connectivity and successful validation of the four schemas, marked project CRUD complete, verified spreadsheet integrity and restored the original readonly database configuration. The frontend production build also passed.
+
+These results supplement the original Codex Cloud findings above. The user did not supply individual HTTP response evidence. This confirmation covers Phase 4 projects only.
