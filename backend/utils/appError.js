@@ -1,4 +1,5 @@
 const messages = {
+  LOG_NOT_FOUND: 'Field log not found',
   TASK_DATE_OUTSIDE_PROJECT: 'Task dates must fall within the project dates',
   TASK_PROGRESS_CONFLICT: 'Task status and completion percentage are inconsistent',
   TASK_NOT_FOUND: 'Task not found',

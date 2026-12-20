@@ -1,0 +1,1536 @@
+{
+  "info": {
+    "name": "wildTasks Phase 7 — Field logs on a disposable spreadsheet",
+    "description": "Disposable data only. Confirm wildTasks_TEST in the backend before any write. Run folders in order with No environment. Open Postman Console for skip reasons. See docs/log-api-testing.md for recovery.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const cv = pm.collectionVariables;",
+          "const read = (key) => cv.get(key) || '';",
+          "const base = read('baseUrl');",
+          "const run = read('runId');",
+          "const id = read('logId');",
+          "const action = pm.info.requestName.split(' [')[0];",
+          "const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;",
+          "",
+          "async function reasonToSkip() {",
+          "  if (base !== 'http://127.0.0.1:5000') return 'Invalid localhost base URL. Restore baseUrl to http://127.0.0.1:5000.';",
+          "  for (const key of ['baseUrl', 'runId', 'logId']) {",
+          "    if (pm.environment.has(key) || pm.iterationData.has(key) || (pm.variables.get(key) || '') !== read(key)) {",
+          "      return 'Environment or data variable conflicts with collection variable ' + key + '. Choose No environment and remove overrides.';",
+          "    }",
+          "  }",
+          "  const method = pm.request.method;",
+          "  const url = pm.variables.replaceIn(pm.request.url.toString());",
+          "  const logs = base + '/api/logs';",
+          "  if (!url.startsWith(base + '/api/')) return 'Invalid localhost request target. Reimport the original collection.';",
+          "  if (method === 'GET' && ['Application Health', 'Database Health', 'Get All Logs', 'Invalid UUID', 'Sorting', 'Pagination'].includes(action)) return;",
+          "  if (action === 'Create Test Log' && method === 'POST' && url === logs) {",
+          "    if (run || id || read('_deleteReceipt')) return 'Existing unfinished test run. Recover the marked row before starting another run.';",
+          "    const fresh = pm.variables.replaceIn('{{$guid}}').toLowerCase();",
+          "    if (!uuid.test(fresh)) return 'Failed to generate a valid runId. Update Postman Desktop.';",
+          "    cv.set('runId', fresh);",
+          "    return;",
+          "  }",
+          "  if (!run) return 'Missing runId. Send Create Test Log first or recover the run marker from the test sheet.';",
+          "  if (!uuid.test(run)) return 'Invalid captured UUID in runId. Recover the original run marker.';",
+          "  if (action === 'Nonexistent Log' && method === 'GET') return;",
+          "  if (!id) return 'Missing logId. Check the create response and column A of the marked test row.';",
+          "  if (!uuid.test(id)) return 'Invalid captured UUID in logId. Use column A of the matching row.';",
+          "  if (method === 'GET') return;",
+          "  if (method === 'POST' && action === 'Missing Required Field' && url === logs) return;",
+          "  if (!['PUT', 'DELETE'].includes(method) || url !== logs + '/' + id ||",
+          "      (method === 'DELETE' && action !== 'Delete Test Log')) {",
+          "    return 'Unexpected mutation target. Restore the original method and URL before sending.';",
+          "  }",
+          "  if (read('_deleteReceipt')) return 'Deletion already acknowledged. Send Verify Deleted Log Returns 404.';",
+          "  // Never use a cached response as evidence of ownership.",
+          "  const response = await pm.sendRequest({ method: 'GET', url: logs + '/' + id });",
+          "  if (response.code !== 200) {",
+          "    return 'Database preflight request failed (HTTP ' + response.code + '). Check database health, test file and captured ID. Reconcile prior writes first.';",
+          "  }",
+          "  const result = response.json();",
+          "  if (result.success !== true || !result.data || result.data.id !== id || result.data.div !== 'TEST Division ' + run) {",
+          "    return 'Test record does not belong to the current run. Check logId and the exact division marker. Do not delete this row.';",
+          "  }",
+          "  if (run !== read('runId') || id !== read('logId')) return 'Run changed during preflight. Stop overlapping requests and check the captured IDs.';",
+          "}",
+          "",
+          "let reason;",
+          "try {",
+          "  reason = await reasonToSkip();",
+          "} catch {",
+          "  reason = 'Database preflight request failed or the script could not run. Check the local server, database health and Postman Desktop version.';",
+          "}",
+          "if (reason) {",
+          "  console.error('wildTasks Phase 7 skipped ' + action + ' — ' + reason);",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health checks",
+      "item": [
+        {
+          "name": "Application Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Database Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health/database"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.connected, true);",
+                  "  equal(data.schemaValid, true);",
+                  "  equal(data.sheets.some(s => s.name === 'log' && s.schemaValid), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Field Log CRUD",
+      "item": [
+        {
+          "name": "Get All Logs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Test Log [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/logs",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"div\": \"TEST Division {{runId}}\",\n  \"range\": \"Test Forest Range\",\n  \"round\": \"Test Round\",\n  \"beat\": \"Test Beat\",\n  \"village\": \"Test Village\",\n  \"surveyno\": \"00125/2\",\n  \"logType\": \"Wildlife Observation\",\n  \"logSubType\": \"Animal Sighting\",\n  \"desc\": \"Fictional observation during a test survey.\",\n  \"lat\": 22.123456,\n  \"long\": 72.654321,\n  \"photo\": \"https://example.com/test-photo.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 and expected response', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  pm.expect(data.id).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(id || '', '');",
+                  "  equal(data.range, \"Test Forest Range\");",
+                  "  equal(data.round, \"Test Round\");",
+                  "  equal(data.beat, \"Test Beat\");",
+                  "  equal(data.village, \"Test Village\");",
+                  "  equal(data.surveyno, \"00125/2\");",
+                  "  equal(data.logType, \"Wildlife Observation\");",
+                  "  equal(data.logSubType, \"Animal Sighting\");",
+                  "  equal(data.desc, \"Fictional observation during a test survey.\");",
+                  "  equal(data.lat, 22.123456);",
+                  "  equal(data.long, 72.654321);",
+                  "  equal(data.photo, \"https://example.com/test-photo.jpg\");",
+                  "  cv.set('logId', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Log By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs/{{logId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(typeof data.surveyno, 'string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Log Description [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desc\": \"Fictional follow-up observation.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(data.desc, \"Fictional follow-up observation.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Forest Location [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"range\": \"Updated Range\",\n  \"round\": \"Updated Round\",\n  \"beat\": \"Updated Beat\",\n  \"village\": \"Updated Village\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(data.range, \"Updated Range\");",
+                  "  equal(data.round, \"Updated Round\");",
+                  "  equal(data.beat, \"Updated Beat\");",
+                  "  equal(data.village, \"Updated Village\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Geographic Coordinates [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 0,\n  \"long\": -72.654321\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(data.lat, 0);",
+                  "  equal(data.long, -72.654321);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Photo Reference [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"photo\": \"https://example.com/new-photo.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(data.photo, \"https://example.com/new-photo.jpg\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clear Optional Fields [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"village\": \"\",\n  \"surveyno\": \"\",\n  \"logSubType\": \"\",\n  \"lat\": \"\",\n  \"long\": \"\",\n  \"photo\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(data.village, \"\");",
+                  "  equal(data.surveyno, \"\");",
+                  "  equal(data.logSubType, \"\");",
+                  "  equal(data.lat, \"\");",
+                  "  equal(data.long, \"\");",
+                  "  equal(data.photo, \"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restore Optional Fields for Filters [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"village\": \"Updated Village\",\n  \"surveyno\": \"00125/2\",\n  \"logSubType\": \"Animal Sighting\",\n  \"lat\": 0,\n  \"long\": -72.654321,\n  \"photo\": \"https://example.com/new-photo.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.div, 'TEST Division ' + run);",
+                  "  equal(data.village, \"Updated Village\");",
+                  "  equal(data.surveyno, \"00125/2\");",
+                  "  equal(data.logSubType, \"Animal Sighting\");",
+                  "  equal(data.lat, 0);",
+                  "  equal(data.long, -72.654321);",
+                  "  equal(data.photo, \"https://example.com/new-photo.jpg\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Search and filtering",
+      "item": [
+        {
+          "name": "Search Logs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?search={{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.div.includes(run)), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Division",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.div === 'TEST Division ' + run), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Range",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?range=Updated%20Range&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.range === \"Updated Range\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Round",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?round=Updated%20Round&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.round === \"Updated Round\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Beat",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?beat=Updated%20Beat&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.beat === \"Updated Beat\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Village",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?village=Updated%20Village&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.village === \"Updated Village\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Survey Number",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?surveyno=00125%2F2&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.surveyno === \"00125/2\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Log Type",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?logType=Wildlife%20Observation&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.logType === \"Wildlife Observation\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Log Subtype",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?logSubType=Animal%20Sighting&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.logSubType === \"Animal Sighting\"), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Location Availability",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?hasLocation=true&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => typeof row.lat === 'number' && typeof row.long === 'number'), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter By Photo Availability",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?hasPhoto=true&div=TEST%20Division%20{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => Boolean(row.photo)), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Combined Filters",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?div=TEST%20Division%20{{runId}}&beat=updated%20beat&logType=wildlife%20observation&hasLocation=true&hasPhoto=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.items.some(row => row.id === id && row.div === 'TEST Division ' + run), true);",
+                  "  equal(data.items.every(row => row.beat === 'Updated Beat' && row.logType === 'Wildlife Observation' && row.lat === 0 && Boolean(row.photo)), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sorting",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?sortBy=lat&sortOrder=desc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  const numbers = data.items.map(row => row.lat);",
+                  "  equal(numbers.every((v, i) => v === '' || (typeof v === 'number' && (!i || (numbers[i-1] !== '' && v <= numbers[i-1])))), true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagination",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs?page=1&limit=5"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(Array.isArray(data.items), true);",
+                  "  equal(Number.isInteger(data.pagination.totalItems), true);",
+                  "  equal(Number.isInteger(data.pagination.totalPages), true);",
+                  "  equal(data.pagination.page, 1);",
+                  "  equal(data.pagination.limit, 5);",
+                  "  equal(data.items.length, Math.min(5, data.pagination.totalItems));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Validation",
+      "item": [
+        {
+          "name": "Missing Required Field [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/logs",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"div\": \"TEST Division {{runId}}\",\n  \"range\": \"Test Forest Range\",\n  \"round\": \"Test Round\",\n  \"beat\": \"Test Beat\",\n  \"logType\": \"Wildlife Observation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Latitude [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 91,\n  \"long\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Longitude [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 0,\n  \"long\": -181\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing Coordinate Pair [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Photo URL [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"photo\": \"file:///test.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid UUID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs/invalid"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown Field [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"altitude\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Immutable ID [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{logId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Empty Update [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 and expected response', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nonexistent Log",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs/{{runId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 and expected response', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'LOG_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Cleanup",
+      "item": [
+        {
+          "name": "Delete Test Log [DISPOSABLE TEST SPREADSHEET ONLY]",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/logs/{{logId}}",
+            "description": "Only on the verified wildTasks_TEST spreadsheet. Check the local configuration first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 and expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, true);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(data.id, id);",
+                  "  equal(data.deleted, true);",
+                  "  cv.set('_deleteReceipt', run + '/' + id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Deleted Log Returns 404",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs/{{logId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 and expected response', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  const equal = (actual, expected) => pm.expect(actual).to.eql(expected);",
+                  "  equal(body.success, false);",
+                  "  equal(typeof body.message, 'string');",
+                  "  equal(pm.response.headers.get('Cache-Control'), 'no-store');",
+                  "  equal(body.code, 'LOG_NOT_FOUND');",
+                  "  const data = body.data;",
+                  "  const cv = pm.collectionVariables;",
+                  "  const id = cv.get('logId');",
+                  "  const run = cv.get('runId');",
+                  "  equal(cv.get('_deleteReceipt'), run + '/' + id);",
+                  "  cv.set('logId', '');",
+                  "  cv.set('runId', '');",
+                  "  cv.unset('_deleteReceipt');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

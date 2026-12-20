@@ -5,6 +5,7 @@ const { DatabaseError } = require('../database/errors');
 const AppError = require('../utils/appError');
 
 const appStatuses = {
+  LOG_NOT_FOUND: 404,
   VALIDATION_ERROR: 400,
   TASK_DATE_OUTSIDE_PROJECT: 400,
   TASK_PROGRESS_CONFLICT: 400,

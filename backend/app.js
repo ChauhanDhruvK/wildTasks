@@ -12,6 +12,9 @@ const { createUserService } = require('./services/userService');
 const { createTaskRoutes } = require('./routes/taskRoutes');
 const { createTaskController } = require('./controllers/taskController');
 const { createTaskService } = require('./services/taskService');
+const { createLogRoutes } = require('./routes/logRoutes');
+const { createLogController } = require('./controllers/logController');
+const { createLogService } = require('./services/logService');
 const { createRepositories } = require('./database/repositories');
 const { notFound, errorHandler } = require('./middleware/errors');
 
@@ -32,6 +35,11 @@ function taskRouter({ tasks, projects, users }) {
   return createTaskRoutes(createTaskController(service));
 }
 
+function logRouter({ logs }) {
+  const service = createLogService({ logRepository: logs });
+  return createLogRoutes(createLogController(service));
+}
+
 function createApp({ repositories } = {}) {
   const app = express();
 
@@ -46,6 +54,11 @@ function createApp({ repositories } = {}) {
   }
 
   app.use(helmet());
+  // Protect field observations even when JSON parsing fails before routing.
+  app.use('/api/logs', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cors({ origin: [FRONTEND_URL] }));
   app.use(express.json());
 
@@ -53,6 +66,7 @@ function createApp({ repositories } = {}) {
   app.use('/api/projects', lazyRouter(projectRouter));
   app.use('/api/users', lazyRouter(userRouter));
   app.use('/api/tasks', lazyRouter(taskRouter));
+  app.use('/api/logs', lazyRouter(logRouter));
 
   app.use(notFound);
   app.use(errorHandler);

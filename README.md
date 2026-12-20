@@ -2,19 +2,19 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 6 — task management API
+## Phase 7 — field log management API
 
-The backend provides project, user and task REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
+The backend provides project, user, task and field log REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
 
-The user verified Phase 5 user management on Windows and chose to continue using the disposable `wildTasks_TEST` file in readwrite mode locally. Keep the original spreadsheet protected. The [Phase 6 report](docs/phase-06-report.md) records the isolated tests and status of live verification. See also [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md) and [Phase 5](docs/phase-05-report.md).
+The user confirmed local live verification of Phase 6 and chose to continue using the disposable `wildTasks_TEST` file in readwrite mode locally. Keep the original spreadsheet protected. The [Phase 7 report](docs/phase-07-report.md) records the isolated tests and status of live verification. See also [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md), [Phase 5](docs/phase-05-report.md) and [Phase 6](docs/phase-06-report.md).
 
 ## Technology and architecture
 
 - **Frontend** uses React, JavaScript ES modules, Vite, and Tailwind CSS 4. The Tailwind Vite plugin processes the CSS import in `src/index.css`. React Router, Axios, and Lucide React are installed.
-- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project, user and task routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
+- **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project, user, task and field log routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
 - **Data layer** uses `googleapis` with GoogleAuth, a lazy, cached service account client and a scope selected by access mode. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
-Project, user and task routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
+Project, user, task and field log routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
 
 ## Installation
 
@@ -255,6 +255,77 @@ All task writes, project date changes, project deletion and user deletion share 
 
 Other processes, direct edits and external applications can change Sheets between checks and writes. There is no distributed lock or relational transaction. An ambiguous write may still take effect. Check the actual record before any retry.
 
+## Field log REST API
+
+Field observations are independent of projects, tasks and users. The API at `http://127.0.0.1:5000/api/logs` uses the existing `logs` repository and singular `log` tab. Field log responses include `Cache-Control: no-store`. Keep the server private and avoid sharing observation data or sensitive coordinates.
+
+| Method and path | Success | Result |
+| --- | --- | --- |
+| `GET /api/logs` | 200 | Items and pagination, including empty pages |
+| `GET /api/logs/:id` | 200 | One observation by UUID |
+| `POST /api/logs` | 201 | Observation with a repository-generated UUID |
+| `PUT /api/logs/:id` | 200 | Full observation after a nonempty partial update |
+| `DELETE /api/logs/:id` | 200 | `data: { id, deleted: true }` for that observation only |
+
+Example creation body for a disposable test file
+
+```json
+{
+  "div": "Test Division",
+  "range": "Test Range",
+  "round": "Test Round",
+  "beat": "Test Beat",
+  "surveyno": "00125/2",
+  "logType": "Forest Survey",
+  "desc": "Fictional field observation.",
+  "lat": 0,
+  "long": -72.654321,
+  "photo": "https://example.com/test-photo.jpg"
+}
+```
+
+### Log fields and storage
+
+All input text is trimmed. Required text must remain nonempty. Repeated observations are allowed. Unknown keys and supplied IDs are rejected. PUT preserves omissions and validates the merged record. Optional fields default to `""` for compatibility with existing empty cells.
+
+| Fields | Validation and storage |
+| --- | --- |
+| `id` | Immutable UUID in A |
+| `div`, `range`, `round`, `beat` | Required strings of up to 150 characters each in B–E. The existing `round ` header is normalized only in memory |
+| `village` | Optional text up to 150 characters in F |
+| `surveyno` | Optional string up to 100 characters in G. Send quotes to keep leading zeros, slashes and hyphens |
+| `logType`, `logSubType` | Free text up to 100 characters each in H–I. Only the type is required |
+| `desc` | Required text up to 2,000 characters in J |
+| `lat`, `long` | Optional numeric pair in K–L. Latitude −90 to 90 and longitude −180 to 180, inclusive |
+| `photo` | Optional single HTTP or HTTPS URL up to 2,048 characters in M. Embedded credentials, data URLs, other schemes and uploads are rejected |
+
+No administrative hierarchy or category list is assumed. The server stores the photo reference without fetching it. Use a plain URL without access tokens. The existing RAW writes preserve string identifiers and numeric coordinates. No application rounding is applied. Google Sheets and JavaScript number precision still apply.
+
+- Set or replace both coordinates with JSON numbers in the same request. `{"lat":0,"long":0}` is a real location.
+- Omit both fields to leave them unchanged on PUT. Clear both with `{"lat":"","long":""}`. Responses return two empty strings when the location is absent. A single coordinate, mixed pair, numeric string or null is invalid.
+- Clear optional text with an empty string. A valid update only writes supplied fields. Invalid stored records, including incomplete location pairs, can block a read with `INVALID_RECORD`.
+
+### Log queries and write safety
+
+Try `GET /api/logs?search=survey&hasLocation=true&hasPhoto=false&sortBy=lat&sortOrder=desc&page=1&limit=5`. Only list requests accept query keys. Unknown or repeated keys return HTTP 400.
+
+| Parameter | Behavior |
+| --- | --- |
+| `search` | Case-insensitive substring of any text filter field or `desc` |
+| `div`, `range`, `round`, `beat`, `village`, `surveyno`, `logType`, `logSubType` | Trimmed case-insensitive exact matches. Filters combine with AND |
+| `hasLocation`, `hasPhoto` | Each accepts lowercase `true` or `false`. Zero counts as present |
+| `sortBy` | One of the eight text filters, `lat` or `long`. Default `logType` |
+| `sortOrder` | `asc` by default or `desc`. Coordinates sort numerically. Blanks sort last in either direction and equal values use ascending UUID |
+| `page`, `limit` | Positive integers, default 1 and 10. Maximum limit 100 |
+
+One scan supplies matching records and totals. Filtering precedes sorting and pagination. The response includes `items` and `pagination` with `page`, `limit`, `totalItems` and `totalPages`. Missing records return HTTP 404 `LOG_NOT_FOUND`. Invalid requests return 400. The existing 403, 500 and 503 database safeguards apply.
+
+Log edits and deletions share a dedicated process-wide queue around the latest read, validation and write. Standalone reads stay outside. The repository serializes physical writes. Direct edits, other applications and separate processes can still race these operations. Sheets provides no transactional guarantees across requests. Reconcile uncertain writes by UUID and run marker before retrying.
+
+### Test the log API
+
+Run `npm test --prefix backend` and `npm run build --prefix frontend` from the root. For manual verification, follow the [Windows guide](docs/log-api-testing.md) and import the [Phase 7 Postman collection](docs/postman/wildTasks-phase-07.postman_collection.json). Check the actual `wildTasks_TEST` file ID, Editor sharing and readwrite mode before mutations. Use No environment, keep IDs local, and inspect Postman Console if a request is skipped. Only delete a record that matches both the current run marker and the captured UUID.
+
 ## Repository contract
 
 Use the CommonJS factory from the backend. This read example returns up to ten matching tasks.
@@ -297,4 +368,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user and task endpoints. Field Log Management is reserved for Phase 7. There are no entity management pages, dashboard, notifications, automatic scheduling, login or authorization.
+The backend includes health, project, user, task and field log endpoints. Maps, GPS tracking and photo uploads are outside Phase 7. There are no entity management pages, dashboard, notifications, automatic scheduling, login or authorization.
