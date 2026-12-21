@@ -21,6 +21,28 @@ function start(value = data) {
   return { read, view }
 }
 
+const aim = 'Manage forest projects, coordinate your team, and track field observations in one place.'
+
+it('shows the original welcome and aim before the overview and four live totals', async () => {
+  start()
+  const heading = screen.getByRole('heading', { level: 1, name: 'Welcome to wildTasks' })
+  expect(within(heading).getByText('wildTasks').tagName).toBe('SPAN')
+  expect(screen.getByText(aim)).toBeTruthy()
+  const overview = screen.getByRole('heading', { name: 'Dashboard overview' })
+  expect(heading.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await screen.findByText('37.3%')
+  expect(region('Quick access').getAllByRole('link')).toHaveLength(4)
+})
+
+it('uses the current local calendar date independently of the UTC analytics snapshot', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2032, 1, 29, 12))
+  start()
+  expect(screen.getByText('Sunday, February 29, 2032')).toBeTruthy()
+  await screen.findByText('Last updated 23:59:59 UTC')
+  expect(screen.getByText('Sunday, February 29, 2032')).toBeTruthy()
+})
+
 it('renders accessible charts, rates, workload, deadlines and independent coverage from a backend snapshot', async () => {
   const { read } = start()
   await screen.findByText('Last updated 23:59:59 UTC')
@@ -117,6 +139,8 @@ it.each(['network', 'database'])('handles %s failures without false zero counts'
   if (reason === 'network') read.mockRejectedValueOnce(new Error('Private diagnostic'))
   else read.mockReturnValueOnce(failed())
   await screen.findByText('Unable to load dashboard')
+  expect(screen.getByRole('heading', { name: 'Welcome to wildTasks' })).toBeTruthy()
+  expect(screen.getByText(aim)).toBeTruthy()
   expect(screen.queryByText('Total Projects')).toBeNull()
   expect(document.body.textContent).not.toContain('Private diagnostic')
   expect(screen.getByRole('link', { name: 'Projects' })).toBeTruthy()

@@ -180,3 +180,22 @@ Phase 14 — Authentication and Authorization, only after separate approval. No 
 ## 39. Final approval status
 
 **Awaiting review on main.** Changes remain unstaged and uncommitted. Nothing was pushed.
+
+## Subsequent Windows verification and dashboard UI correction
+
+The user confirmed successful local Windows verification of the original Phase 13 implementation, published as `257bcf8`. The preceding Cloud results remain as originally recorded. The following checks cover the subsequent banner correction.
+
+### Welcome banner
+
+Restored the welcome section from `56d4d3b` in `frontend/src/pages/DashboardPage.jsx`. The original responsive styles and both forest assets were still present and unchanged. The banner uses the original sunrise, gradient mask, rounded corners, calendar icon and two-tone “Welcome to wildTasks” heading. The application aim reads “Manage forest projects, coordinate your team, and track field observations in one place.”
+
+The banner displays the browser’s local calendar date when the page renders. The analytics snapshot and update time retain their UTC labels. The welcome section renders independently of summary availability. Dashboard overview follows it, with the same four clickable totals, filters and charts. Project progress now precedes the pending deadline counts and previews. Frequency, type, workload, field log analytics and connection status remain available.
+
+### Verification
+
+- `npm test --prefix backend` passed 507/507. `npm test --prefix frontend` passed 281/281. All 788 tests passed with zero failures or skips.
+- `frontend/tests/dashboard.test.jsx` adds two tests for the banner, exact aim, live totals and local date independent of snapshot time. Both existing failure cases now assert the welcome content survives. `frontend/tests/app.test.jsx` checks the restored primary heading and Dashboard overview.
+- `npm run build --prefix frontend` passed in 517 ms. Both original WebP assets were bundled.
+- Chromium verified 320, 375, 768, 1024, 1440 and 1920 px. The portrait image loaded at 320 and 375 px and the landscape image at all four wider sizes. Text bounds stayed inside the banner without overlap or horizontal page overflow. Verified refresh, filters, chart and table figures, drawer focus, keyboard navigation through the four totals and record details. The banner stayed visible with a simulated 503 and an aborted summary request.
+- [Desktop at 1440 px](screenshots/phase-13-welcome-desktop.png) · [Mobile at 375 px](screenshots/phase-13-welcome-mobile.png). These Chromium captures use fictional in-memory Express repositories, simulated health and a fixed browser and API clock for repeatability.
+- Added permanent visual identity preservation instructions to `AGENTS.md`. No backend, API, schema, asset, environment, header, sidebar or CRUD changes. No live spreadsheet operations. Temporary servers were stopped. This correction awaits review.

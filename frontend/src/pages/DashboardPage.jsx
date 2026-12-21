@@ -1,5 +1,5 @@
 import { Link, useOutletContext } from 'react-router-dom'
-import { ArrowUpRight, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { modules } from '../config/navigation'
 import { taskStatuses } from '../config/statusConfig'
 import useDashboard from '../hooks/useDashboard'
@@ -66,21 +66,19 @@ function Analytics({ data }) {
         Matching tasks · {tasks.pending} pending · {tasks.assigned} assigned · {tasks.unassigned} unassigned
       </StatusChart>
     </div>
-    <div className="dash-pair">
-      <Card className="dash-panel">
-        <h2>Task progress</h2>
-        <div className="dash-row mt-4"><span>Average completion</span><Progress value={tasks.averageCompletion} /></div>
-        <div className="dash-row mt-3"><span>Task completion rate</span><strong>{percent(tasks.completionRate)}</strong></div>
-      </Card>
-      <Card className="dash-panel">
-        <h2>Pending deadlines</h2>
-        <dl className="dash-due">
-          {Object.entries({ overdue: 'Overdue', today: 'Due today', upcoming: 'Next 7 days', later: 'Later' }).map(([key, title]) =>
-            <div key={key}><dt>{title}</dt><dd>{deadlines[key]}</dd></div>)}
-        </dl>
-      </Card>
-    </div>
+    <Card className="dash-panel">
+      <h2>Task progress</h2>
+      <div className="dash-row mt-4"><span>Average completion</span><Progress value={tasks.averageCompletion} /></div>
+      <div className="dash-row mt-3"><span>Task completion rate</span><strong>{percent(tasks.completionRate)}</strong></div>
+    </Card>
     <ProjectTable projects={projects} />
+    <Card className="dash-panel">
+      <h2>Pending deadlines</h2>
+      <dl className="dash-due">
+        {Object.entries({ overdue: 'Overdue', today: 'Due today', upcoming: 'Next 7 days', later: 'Later' }).map(([key, title]) =>
+          <div key={key}><dt>{title}</dt><dd>{deadlines[key]}</dd></div>)}
+      </dl>
+    </Card>
     <div className="dash-pair">
       <DeadlineList rows={tasks.overdue} overdue />
       <DeadlineList rows={tasks.upcoming} />
@@ -103,14 +101,14 @@ function Analytics({ data }) {
   </>
 }
 
-export default function DashboardPage() {
+function DashboardOverview() {
   const { health } = useOutletContext()
   const dashboard = useDashboard()
   const { global, data, loading, error, refresh } = dashboard
   return <div className="analytics">
     <div className="dash-row">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <h2 className="text-3xl font-bold tracking-tight">Dashboard overview</h2>
         <p className="mt-1">Global totals{global && ' · Snapshot for ' + displayDate(global.asOfDate) + ' UTC'}</p>
       </div>
       <div className="dash-row">
@@ -125,4 +123,19 @@ export default function DashboardPage() {
     {data && <Analytics data={data} />}
     <ConnectionStatus health={health} />
   </div>
+}
+
+export default function DashboardPage() {
+  const date = new Date().toLocaleDateString('en-US', { dateStyle: 'full' })
+
+  return (
+    <div className="dashboard">
+      <section className="welcome">
+        <div className="welcome-date"><CalendarDays size={17} aria-hidden="true" />{date}</div>
+        <h1>Welcome to <span>wildTasks</span></h1>
+        <p>Manage forest projects, coordinate your team, and track field observations in one place.</p>
+      </section>
+      <DashboardOverview />
+    </div>
+  )
 }

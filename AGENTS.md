@@ -109,3 +109,7 @@
 - Keep filters scoped to task analytics, project task progress and user assignment counts. Keep global totals and independent logs clearly labeled. Use one injectable UTC date, include held deadlines, exclude completed deadlines and preserve the day 1–7 window.
 - Distinguish completion rate from average task progress. Preserve zero and missing values, text chart equivalents and safe handling of missing links. Never present a failed read as zero activity. Do not infer history from row order.
 - Run both test suites and the production build. Use isolated repositories in Cloud and follow [the dashboard guide](docs/dashboard-testing.md) for local checks. Wait for separate approval before Phase 14.
+
+## Permanent dashboard design preservation
+
+Preserve the original wildTasks dashboard welcome banner, application aim, forest background artwork, logo and forest-green visual identity during future development unless the user explicitly requests their modification or removal. Integrate future functionality around these existing design elements.
