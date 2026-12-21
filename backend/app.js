@@ -18,6 +18,10 @@ const { createLogService } = require('./services/logService');
 const { createRepositories } = require('./database/repositories');
 const { notFound, errorHandler } = require('./middleware/errors');
 
+const { createDashboardRoutes } = require('./routes/dashboardRoutes');
+const { createDashboardController } = require('./controllers/dashboardController');
+const { createDashboardService } = require('./services/dashboardService');
+
 function projectRouter({ projects, tasks }) {
   const service = createProjectService({ projectRepository: projects, taskRepository: tasks });
   return createProjectRoutes(createProjectController(service));
@@ -40,7 +44,7 @@ function logRouter({ logs }) {
   return createLogRoutes(createLogController(service));
 }
 
-function createApp({ repositories } = {}) {
+function createApp({ repositories, clock } = {}) {
   const app = express();
 
   // Each router resolves only its dependencies, sharing one repository factory per app.
@@ -54,8 +58,8 @@ function createApp({ repositories } = {}) {
   }
 
   app.use(helmet());
-  // Protect field observations even when JSON parsing fails before routing.
-  app.use('/api/logs', (req, res, next) => {
+  // Protect field observations and dashboard summaries even when JSON parsing fails before routing.
+  app.use(['/api/logs', '/api/dashboard'], (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
@@ -67,6 +71,9 @@ function createApp({ repositories } = {}) {
   app.use('/api/users', lazyRouter(userRouter));
   app.use('/api/tasks', lazyRouter(taskRouter));
   app.use('/api/logs', lazyRouter(logRouter));
+
+  app.use('/api/dashboard', lazyRouter(repos =>
+    createDashboardRoutes(createDashboardController(createDashboardService(repos, clock)))));
 
   app.use(notFound);
   app.use(errorHandler);

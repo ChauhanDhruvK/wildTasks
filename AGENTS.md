@@ -102,3 +102,10 @@
 - Request a single position only after the user chooses capture. Keep manual entry, permission feedback and draft review. Never track location, embed third-party photos or store field data in browser storage or logs. Validate photo URLs and use opener and referrer protections. Keep no-store behavior.
 - Fetch fresh details for View and Edit. Require explicit named deletion, initial Cancel focus and response ID confirmation. Never replay a write automatically. Keep uncertain write warnings after dismissal.
 - Run both test suites and the frontend build. Use fictional observations and synthetic coordinates in isolated Cloud checks. Follow the [Windows guide](docs/log-frontend-testing.md) on the disposable test file. Keep the app on loopback and await separate approval before Phase 13.
+
+## Phase 13 dashboard rules
+
+- Keep `/dashboard` and `GET /api/dashboard/summary` read-only and private to trusted local development. Use the shared API client and a lazy controller/service with one full scan per repository. Never cache snapshots in browser storage or expose raw observations, phone numbers or photo URLs.
+- Keep filters scoped to task analytics, project task progress and user assignment counts. Keep global totals and independent logs clearly labeled. Use one injectable UTC date, include held deadlines, exclude completed deadlines and preserve the day 1–7 window.
+- Distinguish completion rate from average task progress. Preserve zero and missing values, text chart equivalents and safe handling of missing links. Never present a failed read as zero activity. Do not infer history from row order.
+- Run both test suites and the production build. Use isolated repositories in Cloud and follow [the dashboard guide](docs/dashboard-testing.md) for local checks. Wait for separate approval before Phase 14.

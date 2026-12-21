@@ -1,0 +1,530 @@
+{
+  "data": {
+    "generatedAt": "2027-01-11T23:59:59.000Z",
+    "asOfDate": "2027-01-11",
+    "summary": {
+      "totalProjects": 3,
+      "totalUsers": 3,
+      "totalTasks": 3,
+      "totalLogs": 2
+    },
+    "projects": {
+      "statuses": [
+        {
+          "label": "Yet to start",
+          "count": 0
+        },
+        {
+          "label": "In progress",
+          "count": 1
+        },
+        {
+          "label": "Hold",
+          "count": 1
+        },
+        {
+          "label": "Completed",
+          "count": 1
+        }
+      ],
+      "completed": 1,
+      "active": 1,
+      "completionRate": 33.3,
+      "withTasks": 2,
+      "withoutTasks": 1,
+      "progress": [
+        {
+          "projectId": "00000000-0000-4000-8000-000000000002",
+          "projectName": "Alpine forest",
+          "status": "In progress",
+          "startDate": "2027-02-01",
+          "endDate": "2027-03-01",
+          "total": 1,
+          "completed": 1,
+          "pending": 0,
+          "averageCompletion": 100
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000001",
+          "projectName": "Forest census",
+          "status": "Hold",
+          "startDate": "2027-01-01",
+          "endDate": "2027-01-31",
+          "total": 2,
+          "completed": 0,
+          "pending": 2,
+          "averageCompletion": 6
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000003",
+          "projectName": "Forest paths",
+          "status": "Completed",
+          "startDate": "2026-05-01",
+          "endDate": "2027-01-01",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "averageCompletion": null
+        }
+      ]
+    },
+    "tasks": {
+      "total": 3,
+      "completed": 1,
+      "pending": 2,
+      "assigned": 2,
+      "unassigned": 1,
+      "completionRate": 33.3,
+      "averageCompletion": 37.3,
+      "statuses": [
+        {
+          "label": "Yet to start",
+          "count": 0
+        },
+        {
+          "label": "Hold",
+          "count": 1
+        },
+        {
+          "label": "In progress",
+          "count": 1
+        },
+        {
+          "label": "Completed",
+          "count": 1
+        }
+      ],
+      "frequencies": [
+        {
+          "label": "Daily",
+          "count": 2
+        },
+        {
+          "label": "Weekly",
+          "count": 1
+        },
+        {
+          "label": "Monthly",
+          "count": 0
+        },
+        {
+          "label": "Yearly",
+          "count": 0
+        }
+      ],
+      "types": [
+        {
+          "label": "Field work",
+          "count": 2
+        },
+        {
+          "label": "Office",
+          "count": 1
+        }
+      ],
+      "deadlines": {
+        "overdue": 1,
+        "today": 0,
+        "upcoming": 1,
+        "later": 0
+      },
+      "overdue": [
+        {
+          "taskName": "Forest survey",
+          "projectName": "Forest census",
+          "endDate": "2027-01-10",
+          "days": 1,
+          "taskStatus": "In progress",
+          "progress": 2
+        }
+      ],
+      "upcoming": [
+        {
+          "taskName": "Archive",
+          "projectName": "Forest census",
+          "endDate": "2027-01-15",
+          "days": 4,
+          "taskStatus": "Hold",
+          "progress": 10
+        }
+      ]
+    },
+    "users": {
+      "admins": 2,
+      "regular": 1,
+      "withTasks": 2,
+      "withoutTasks": 1,
+      "workload": [
+        {
+          "userId": "10000000-0000-4000-8000-000000000002",
+          "email": "alpha@example.com",
+          "type": "user",
+          "total": 2,
+          "completed": 0,
+          "pending": 2,
+          "overdue": 1
+        },
+        {
+          "userId": "10000000-0000-4000-8000-000000000003",
+          "email": "beta@example.org",
+          "type": "admin",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "overdue": 0
+        },
+        {
+          "userId": "10000000-0000-4000-8000-000000000001",
+          "email": "test.user@example.com",
+          "type": "admin",
+          "total": 1,
+          "completed": 0,
+          "pending": 1,
+          "overdue": 1
+        }
+      ]
+    },
+    "fieldLogs": {
+      "withLocation": 1,
+      "withoutLocation": 1,
+      "withPhoto": 1,
+      "withoutPhoto": 1,
+      "divisions": [
+        {
+          "label": "Other",
+          "count": 1
+        },
+        {
+          "label": "Test Division",
+          "count": 1
+        }
+      ],
+      "ranges": [
+        {
+          "label": "Sample Range",
+          "count": 2
+        }
+      ],
+      "types": [
+        {
+          "label": "Wildlife Observation",
+          "count": 2
+        }
+      ],
+      "subtypes": [
+        {
+          "label": "",
+          "count": 1
+        },
+        {
+          "label": "Sighting",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "empty": {
+    "generatedAt": "2027-01-11T23:59:59.000Z",
+    "asOfDate": "2027-01-11",
+    "summary": {
+      "totalProjects": 0,
+      "totalUsers": 0,
+      "totalTasks": 0,
+      "totalLogs": 0
+    },
+    "projects": {
+      "statuses": [
+        {
+          "label": "Yet to start",
+          "count": 0
+        },
+        {
+          "label": "In progress",
+          "count": 0
+        },
+        {
+          "label": "Hold",
+          "count": 0
+        },
+        {
+          "label": "Completed",
+          "count": 0
+        }
+      ],
+      "completed": 0,
+      "active": 0,
+      "completionRate": null,
+      "withTasks": 0,
+      "withoutTasks": 0,
+      "progress": []
+    },
+    "tasks": {
+      "total": 0,
+      "completed": 0,
+      "pending": 0,
+      "assigned": 0,
+      "unassigned": 0,
+      "completionRate": null,
+      "averageCompletion": null,
+      "statuses": [
+        {
+          "label": "Yet to start",
+          "count": 0
+        },
+        {
+          "label": "Hold",
+          "count": 0
+        },
+        {
+          "label": "In progress",
+          "count": 0
+        },
+        {
+          "label": "Completed",
+          "count": 0
+        }
+      ],
+      "frequencies": [
+        {
+          "label": "Daily",
+          "count": 0
+        },
+        {
+          "label": "Weekly",
+          "count": 0
+        },
+        {
+          "label": "Monthly",
+          "count": 0
+        },
+        {
+          "label": "Yearly",
+          "count": 0
+        }
+      ],
+      "types": [],
+      "deadlines": {
+        "overdue": 0,
+        "today": 0,
+        "upcoming": 0,
+        "later": 0
+      },
+      "overdue": [],
+      "upcoming": []
+    },
+    "users": {
+      "admins": 0,
+      "regular": 0,
+      "withTasks": 0,
+      "withoutTasks": 0,
+      "workload": []
+    },
+    "fieldLogs": {
+      "withLocation": 0,
+      "withoutLocation": 0,
+      "withPhoto": 0,
+      "withoutPhoto": 0,
+      "divisions": [],
+      "ranges": [],
+      "types": [],
+      "subtypes": []
+    }
+  },
+  "none": {
+    "generatedAt": "2027-01-11T23:59:59.000Z",
+    "asOfDate": "2027-01-11",
+    "summary": {
+      "totalProjects": 3,
+      "totalUsers": 3,
+      "totalTasks": 3,
+      "totalLogs": 2
+    },
+    "projects": {
+      "statuses": [
+        {
+          "label": "Yet to start",
+          "count": 0
+        },
+        {
+          "label": "In progress",
+          "count": 1
+        },
+        {
+          "label": "Hold",
+          "count": 1
+        },
+        {
+          "label": "Completed",
+          "count": 1
+        }
+      ],
+      "completed": 1,
+      "active": 1,
+      "completionRate": 33.3,
+      "withTasks": 2,
+      "withoutTasks": 1,
+      "progress": [
+        {
+          "projectId": "00000000-0000-4000-8000-000000000002",
+          "projectName": "Alpine forest",
+          "status": "In progress",
+          "startDate": "2027-02-01",
+          "endDate": "2027-03-01",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "averageCompletion": null
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000001",
+          "projectName": "Forest census",
+          "status": "Hold",
+          "startDate": "2027-01-01",
+          "endDate": "2027-01-31",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "averageCompletion": null
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000003",
+          "projectName": "Forest paths",
+          "status": "Completed",
+          "startDate": "2026-05-01",
+          "endDate": "2027-01-01",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "averageCompletion": null
+        }
+      ]
+    },
+    "tasks": {
+      "total": 0,
+      "completed": 0,
+      "pending": 0,
+      "assigned": 0,
+      "unassigned": 0,
+      "completionRate": null,
+      "averageCompletion": null,
+      "statuses": [
+        {
+          "label": "Yet to start",
+          "count": 0
+        },
+        {
+          "label": "Hold",
+          "count": 0
+        },
+        {
+          "label": "In progress",
+          "count": 0
+        },
+        {
+          "label": "Completed",
+          "count": 0
+        }
+      ],
+      "frequencies": [
+        {
+          "label": "Daily",
+          "count": 0
+        },
+        {
+          "label": "Weekly",
+          "count": 0
+        },
+        {
+          "label": "Monthly",
+          "count": 0
+        },
+        {
+          "label": "Yearly",
+          "count": 0
+        }
+      ],
+      "types": [],
+      "deadlines": {
+        "overdue": 0,
+        "today": 0,
+        "upcoming": 0,
+        "later": 0
+      },
+      "overdue": [],
+      "upcoming": []
+    },
+    "users": {
+      "admins": 2,
+      "regular": 1,
+      "withTasks": 2,
+      "withoutTasks": 1,
+      "workload": [
+        {
+          "userId": "10000000-0000-4000-8000-000000000002",
+          "email": "alpha@example.com",
+          "type": "user",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "overdue": 0
+        },
+        {
+          "userId": "10000000-0000-4000-8000-000000000003",
+          "email": "beta@example.org",
+          "type": "admin",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "overdue": 0
+        },
+        {
+          "userId": "10000000-0000-4000-8000-000000000001",
+          "email": "test.user@example.com",
+          "type": "admin",
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "overdue": 0
+        }
+      ]
+    },
+    "fieldLogs": {
+      "withLocation": 1,
+      "withoutLocation": 1,
+      "withPhoto": 1,
+      "withoutPhoto": 1,
+      "divisions": [
+        {
+          "label": "Other",
+          "count": 1
+        },
+        {
+          "label": "Test Division",
+          "count": 1
+        }
+      ],
+      "ranges": [
+        {
+          "label": "Sample Range",
+          "count": 2
+        }
+      ],
+      "types": [
+        {
+          "label": "Wildlife Observation",
+          "count": 2
+        }
+      ],
+      "subtypes": [
+        {
+          "label": "",
+          "count": 1
+        },
+        {
+          "label": "Sighting",
+          "count": 1
+        }
+      ]
+    }
+  }
+}

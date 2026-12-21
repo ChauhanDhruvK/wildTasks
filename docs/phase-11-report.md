@@ -227,3 +227,7 @@ After separate approval and local verification, the next roadmap item is Phase 1
 ### Final verification summary
 
 The final backend suite passed 491 tests, the frontend suite passed 196 and the production build succeeded. Five responsive widths, CRUD, related-record protections and controlled failures passed in Chromium or isolated Express checks. All five screenshots are linked above. Live Phase 11 Google Sheets verification remains pending on Windows.
+
+## Subsequent Windows verification
+
+The user explicitly confirmed successful Phase 11 local Windows verification when requesting Phase 13. The original Cloud verification results above are preserved.

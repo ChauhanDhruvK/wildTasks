@@ -3,6 +3,7 @@ import { act, render, renderHook, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import App from '../src/App'
+import { data } from './dashboardFixture.json'
 import * as healthService from '../src/services/healthService'
 import useBackendHealth from '../src/hooks/useBackendHealth'
 
@@ -20,15 +21,15 @@ const connection = name => screen.findByRole('button', { name })
 
 async function start(path = '/') {
   window.history.replaceState(null, '', path)
-  if (path === '/tasks') {
-    fetch.mockImplementation(async url => {
-      if (url.pathname === '/api/health') return backend()
-      if (url.pathname === '/api/health/database') return database()
-      return emptyList()
-    })
-  } else fetch.mockResolvedValueOnce(backend()).mockResolvedValueOnce(database())
+  fetch.mockImplementation(async url => {
+    if (url.pathname === '/api/health') return backend()
+    if (url.pathname === '/api/health/database') return database()
+    if (url.pathname === '/api/dashboard/summary') return Response.json({ success: true, message: 'OK', data })
+    return emptyList()
+  })
   render(<StrictMode><App /></StrictMode>)
   await connection(connected)
+  if (path === '/') await screen.findByText('Total Projects')
   return userEvent.setup()
 }
 
@@ -37,12 +38,12 @@ it('redirects the root, shows the workspace and checks health only once under St
   expect(location.pathname).toBe('/dashboard')
   expect(document.title).toBe('Dashboard · wildTasks')
   expect(document.activeElement).toBe(document.body)
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to wildTasks')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dashboard')
   expect(mainNav().getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
   expect(within(screen.getByRole('region', { name: 'Quick access' })).getAllByRole('link')).toHaveLength(4)
   expect(screen.getByRole('img', { name: 'Profile placeholder' })).toBeTruthy()
   expect(fetch.mock.calls.map(([url, options]) => options.method + ' ' + url.pathname))
-    .toEqual(['GET /api/health', 'GET /api/health/database'])
+    .toEqual(['GET /api/health', 'GET /api/dashboard/summary', 'GET /api/health/database'])
 })
 
 it('navigates the project, user, task and field log lists and settings, updates the active link, title and breadcrumbs without rechecking health', async () => {
@@ -78,7 +79,7 @@ it('navigates the project, user, task and field log lists and settings, updates 
   }
   expect(screen.getByText('Application information')).toBeTruthy()
   expect(fetch.mock.calls.map(([url]) => url.pathname))
-    .toEqual(['/api/health', '/api/health/database', '/api/projects', '/api/users',
+    .toEqual(['/api/health', '/api/dashboard/summary', '/api/health/database', '/api/projects', '/api/users',
       '/api/tasks', '/api/projects', '/api/users', '/api/logs'])
 })
 
@@ -119,7 +120,7 @@ it('offers an accessible mobile drawer, returns focus on Escape and closes on na
 
 it('distinguishes database failure and recovers from the header with a manual check', async () => {
   const user = userEvent.setup()
-  fetch.mockResolvedValueOnce(backend()).mockResolvedValueOnce(
+  fetch.mockImplementation(async url => url.pathname === '/api/health' ? backend() :
     Response.json({ success: false, message: 'private provider diagnostic' }, { status: 503 }))
   render(<App />)
   const trigger = await connection(/Backend connected but database unavailable/)
@@ -135,7 +136,7 @@ it('distinguishes database failure and recovers from the header with a manual ch
   await user.keyboard('{Escape}')
   expect(document.activeElement).toBe(trigger)
   expect(await connection(connected)).toBe(trigger)
-  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(fetch.mock.calls.filter(([url]) => url.pathname.startsWith('/api/health'))).toHaveLength(4)
 })
 
 it('shows checking, then backend offline without claiming database success or blocking navigation', async () => {
@@ -151,7 +152,7 @@ it('shows checking, then backend offline without claiming database success or bl
   await user.click(mainNav().getByRole('link', { name: 'Projects' }))
   expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeTruthy()
   expect(await screen.findByText('Unable to load projects')).toBeTruthy()
-  expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual(['/api/health', '/api/projects'])
+  expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual(['/api/health', '/api/dashboard/summary', '/api/projects'])
 })
 
 it('discards stale results, aborts superseded checks and cancels on unmount', async () => {

@@ -2,7 +2,38 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
-## Phase 12 — field log management frontend
+## Phase 13 — dashboard and analytics
+
+Open the [dashboard](http://localhost:5173/dashboard) for a read-only snapshot. Select a total to open its management page. Refresh updates the summary independently of connection checks. See the [Windows guide](docs/dashboard-testing.md), [GET-only collection](docs/postman/wildTasks-phase-13.postman_collection.json) and [implementation report](docs/phase-13-report.md). The user confirmed Phase 11 and Phase 12 on Windows. Keep this application on trusted loopback interfaces.
+
+### Dashboard API contract
+
+`GET /api/dashboard/summary` accepts optional `projectId` and `userId` UUIDs and `taskStatus` (Yet to start, In progress, Hold or Completed). All supplied conditions must match the same task. User membership is exact. Omit keys for all. Unknown, repeated or malformed parameters return 400 `VALIDATION_ERROR`. Valid IDs with no matches yield an empty task selection. A required dataset failure rejects the whole request through centralized errors. Responses use `Cache-Control: no-store`.
+
+HTTP 200 returns `success: true`, `message: "Dashboard retrieved successfully"` and `data` as follows. Counts are integers. Distributions are arrays of `{label, count}`. Project and task statuses and task frequencies include zero counts in schema order. Free text is trimmed and grouped case-sensitively, sorted by decreasing count then label. The UI renders a blank label as “Not specified”.
+
+| Key in data | Contents |
+| --- | --- |
+| `generatedAt`, `asOfDate` | ISO UTC timestamp and its YYYY-MM-DD calendar date |
+| `summary` | Global `totalProjects, totalUsers, totalTasks, totalLogs` |
+| `projects` | Global `statuses, active, completed, completionRate, withTasks, withoutTasks` and `progress` array |
+| `projects.progress[]` | `projectId, projectName, status, startDate, endDate` plus matching `total, completed, pending, averageCompletion` |
+| `tasks` | Matching `total, completed, pending, assigned, unassigned, completionRate, averageCompletion`, distributions `statuses, frequencies, types`, `deadlines` and two preview arrays |
+| `tasks.deadlines` | Pending counts `overdue, today, upcoming, later` |
+| `tasks.overdue[]` and `tasks.upcoming[]` | `taskName, projectName, endDate, days, taskStatus, progress`. Absolute days and stored percentage. First five per list by earliest date then name |
+| `users` | Global `admins, regular, withTasks, withoutTasks` and `workload` array |
+| `users.workload[]` | `userId, email, type` plus matching `total, completed, pending, overdue` |
+| `fieldLogs` | Global `withLocation, withoutLocation, withPhoto, withoutPhoto` and distributions `divisions, ranges, types, subtypes` |
+
+- The four cards, project status, user population and log metrics always cover all records. Project and workload tables retain every row sorted by name or email. Their task columns reflect the selected subset, including co-assignees. Clear filters restores all tasks.
+- Active means In progress. Completion rate is 100 × Completed count / group size. Average completion is the arithmetic mean of task percentages including zeros. Percentages round to one decimal. With no denominator the API returns `null` and the UI shows a dash or “No tasks”. Stored project status is independent of task progress.
+- Pending includes Hold and excludes Completed. Compare end dates with the snapshot UTC day. Negative offsets are overdue, zero is today, days 1–7 are upcoming and day 8 onward is later. No history is inferred.
+- A task with any stored assignee counts once as assigned and once per distinct known user in workload. Unresolved links still count in global tasks. They create no workload or project rows. Missing project names in previews are `null`. Assignment counts describe allocations only.
+- Location requires two finite coordinates within latitude and longitude bounds. Zero is valid. A nonblank photo string counts as a reference. No image is fetched. Logs have no task relationships.
+- `useDashboard` calls the frontend dashboard service via the shared client on mount, filter changes and manual refresh. It cancels superseded requests, validates snapshots through the service and flags stale results after a failed refresh. No browser persistence or polling. SVG rings and CSS bars have numeric text equivalents. Each bar group scales to its own largest count.
+- The lazy Express route injects repositories into the aggregation service. Each request makes four concurrent full dataset reads, one per repository. Schema checks and retries can add Sheets requests. Maps and sets avoid per-row queries. Large sheets cost memory and quota. Concurrent edits can make the four reads disagree. There is no transaction across tabs.
+
+### Phase 12 — field log management frontend
 
 Open [Field Logs](http://localhost:5173/logs) to record observations, survey numbers, optional coordinates and photo references. Read the [Windows walkthrough](docs/log-frontend-testing.md) before trying writes on the disposable `wildTasks_TEST` spreadsheet. The [Phase 12 report](docs/phase-12-report.md) includes verification results and screenshots. Keep this unauthenticated app on a trusted local computer.
 
@@ -87,7 +118,7 @@ Stop the Vite development server before previewing on the same port. Use the sam
 | Path | Current view |
 | --- | --- |
 | `/` | Redirect to `/dashboard` |
-| `/dashboard` | Welcome, four shortcuts and system status |
+| `/dashboard` | Live summary cards, analytics, filters and connection status |
 | `/projects` | Project list, search, filters, sorting, pagination and CRUD dialogs |
 | `/users` | User list, email or mobile search, type filter, sorting, pagination and CRUD dialogs |
 | `/tasks` | Task management, project and user selection, progress, filters and pagination |
@@ -463,4 +494,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, project, user, task and field log endpoints. The dashboard currently contains navigation and connection information only. Projects, Users, Tasks and Field Logs have editing interfaces. Analytics, maps, GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.
+The backend includes health, dashboard, project, user, task and field log endpoints. Projects, Users, Tasks and Field Logs have editing interfaces. Maps, continuous GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.
