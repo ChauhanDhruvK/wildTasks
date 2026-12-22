@@ -35,7 +35,7 @@ test('strings, empty strings, numeric zero and logical false survive a round tri
   assert.equal(log.long, -1.5);
   assert.equal(log.photo, '');
   const row = objectToRow(schemas.log, headers.log, log);
-  assert.deepEqual(row.slice(-3), [0, -1.5, '']);
+  assert.deepEqual(row.slice(10, 13), [0, -1.5, '']);
   const schema = { primaryKey: 'id', fields: { id: { type: 'string' }, flag: { type: 'boolean' } } };
   const flags = ['id', 'flag'];
   assert.deepEqual(objectToRow(schema, flags, rowToObject(schema, flags, ['k', false])), ['k', false]);

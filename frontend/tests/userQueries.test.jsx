@@ -169,10 +169,10 @@ it('rejects malformed IDs, numeric mobiles, unsupported types and inconsistent p
   }
 })
 
-it('returns only the four user fields and checks identity on reads and deletion acknowledgements', async () => {
-  fetch.mockResolvedValueOnce(success({ ...member, internal: 'not for UI' }))
+it('returns only allowed user management fields and checks identity on reads and deletion acknowledgements', async () => {
+  fetch.mockResolvedValueOnce(success({ ...member, isActive: true, lastLoginAt: '2028-01-01T00:00:00.000Z', googleSub: 'private', internal: 'not for UI' }))
     .mockResolvedValueOnce(success(other)).mockResolvedValueOnce(success({ deleted: true, id: other.userId }))
-  expect(await getUserById(member.userId)).toEqual(member)
+  expect(await getUserById(member.userId)).toEqual({ ...member, isActive: true, lastLoginAt: '2028-01-01T00:00:00.000Z' })
   await expect(getUserById(member.userId)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
   await expect(deleteUser(member.userId)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
 })

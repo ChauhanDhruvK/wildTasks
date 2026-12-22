@@ -41,6 +41,9 @@ const sheetSchemas = {
     email: text,
     mobile: text,
     type: { type: 'string', options: ['user', 'admin'] },
+    googleSub: { type: 'string', optional: true, format: 'subject' },
+    isActive: { type: 'boolean', optional: true },
+    lastLoginAt: { type: 'string', optional: true, format: 'instant' },
   }),
   log: schema('log', 'id', {
     id: text,
@@ -56,6 +59,9 @@ const sheetSchemas = {
     lat: { type: 'number' },
     long: { type: 'number' },
     photo: { type: 'string', format: 'url' },
+    createdBy: { type: 'string', optional: true, format: 'uuid' },
+    createdAt: { type: 'string', optional: true, format: 'instant' },
+    updatedAt: { type: 'string', optional: true, format: 'instant' },
   }),
 };
 

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 
 process.env.GOOGLE_APPLICATION_CREDENTIALS = '';
-const { createApp } = require('../app');
+const { createApp } = require('./adminApp');
 const database = require('../database/connection');
 const { DatabaseError } = require('../database/errors');
 const { mockConnection } = require('./sheetsFixture');

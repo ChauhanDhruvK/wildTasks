@@ -73,14 +73,14 @@ test('missing, unexpected, duplicate and blank columns are reported after trimmi
   const { connection } = mockConnection({ rows: { users: ['userId', ' email ', 'email', 'unknown', ' '] } });
   const result = await connection.validateSheetSchema('users');
   assert.deepEqual(result.actualHeaders, ['userId', 'email', 'email', 'unknown', '']);
-  assert.deepEqual(result.missingHeaders, ['mobile', 'type']);
+  assert.deepEqual(result.missingHeaders, ['mobile', 'type', 'googleSub', 'isActive', 'lastLoginAt']);
   assert.deepEqual(result.duplicateHeaders, ['email']);
   assert.deepEqual(result.unexpectedHeaders, ['unknown', '']);
   assert.equal(result.schemaValid, false);
 });
 
 test('wrong column order fails even when all headers exist exactly once', async () => {
-  const { connection } = mockConnection({ rows: { users: ['userId', 'mobile', 'email', 'type'] } });
+  const { connection } = mockConnection({ rows: { users: ['userId', 'mobile', 'email', 'type', 'googleSub', 'isActive', 'lastLoginAt'] } });
   const sheet = await connection.validateSheetSchema('users');
   assert.equal(sheet.columnOrderValid, false);
   assert.equal(sheet.schemaValid, false);

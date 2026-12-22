@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
-import FieldLogsPage from '../src/pages/FieldLogsPage'
+import BaseFieldLogsPage from '../src/pages/FieldLogsPage'
+import asAdmin from './asAdmin'
+const FieldLogsPage = asAdmin(BaseFieldLogsPage)
 import { labels } from '../src/components/logs/logFields'
 
 export const log = {

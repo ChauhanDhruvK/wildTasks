@@ -7,12 +7,14 @@ import Sidebar from './Sidebar'
 import MobileSidebar from './MobileSidebar'
 import Header from './Header'
 
+const extraPages = { '/profile': { label: 'My Profile' }, '/access-denied': { label: 'Access denied' } }
+
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const health = useBackendHealth()
   const { pathname } = useLocation()
-  const page = navigation.find(item => matchPath(item.path, pathname))
+  const page = navigation.find(item => matchPath(item.path, pathname)) ?? extraPages[pathname]
   const main = useRef(null)
   const previousPath = useRef(pathname)
 

@@ -2,7 +2,9 @@ import { StrictMode } from 'react'
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import App from '../src/App'
+import BaseApp from '../src/App'
+import asAdmin from './asAdmin'
+const App = asAdmin(BaseApp)
 import { data } from './dashboardFixture.json'
 import * as healthService from '../src/services/healthService'
 import useBackendHealth from '../src/hooks/useBackendHealth'
@@ -42,7 +44,7 @@ it('redirects the root, shows the workspace and checks health only once under St
   expect(screen.getByRole('heading', { level: 2, name: 'Dashboard overview' })).toBeTruthy()
   expect(mainNav().getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
   expect(within(screen.getByRole('region', { name: 'Quick access' })).getAllByRole('link')).toHaveLength(4)
-  expect(screen.getByRole('img', { name: 'Profile placeholder' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy()
   expect(fetch.mock.calls.map(([url, options]) => options.method + ' ' + url.pathname))
     .toEqual(['GET /api/health', 'GET /api/dashboard/summary', 'GET /api/health/database'])
 })

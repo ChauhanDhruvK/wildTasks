@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import ProjectsPage from '../src/pages/ProjectsPage'
+import BaseProjectsPage from '../src/pages/ProjectsPage'
+import asAdmin from './asAdmin'
+const ProjectsPage = asAdmin(BaseProjectsPage)
 import { getAllProjects, getProjectById, deleteProject } from '../src/services/projectService'
 import { project, button, field, start, page, success, failure, request } from './projectFixture'
 

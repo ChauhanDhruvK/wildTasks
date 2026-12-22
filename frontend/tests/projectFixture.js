@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ProjectsPage from '../src/pages/ProjectsPage'
+import BaseProjectsPage from '../src/pages/ProjectsPage'
+import asAdmin from './asAdmin'
+const ProjectsPage = asAdmin(BaseProjectsPage)
 
 export const project = {
   projectId: '00000000-0000-4000-8000-000000000001',

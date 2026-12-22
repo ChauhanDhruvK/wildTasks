@@ -1,3 +1,4 @@
+import { useAdmin } from '../../context/AuthContext'
 import { Eye, Image, MapPin, Pencil, Trash2 } from 'lucide-react'
 import DataTable from '../ui/DataTable'
 import { logLabel } from './logFields'
@@ -17,6 +18,7 @@ function indicator(Icon, present) {
 }
 
 export default function LogTable({ items, onOpen }) {
+  const admin = useAdmin()
   const fields = [
     ['logType', 'Log Type / Subtype', log => pair(<strong>{log.logType}</strong>, log.logSubType)],
     ['div', 'Division / Range', log => pair(log.div, log.range)],
@@ -27,7 +29,7 @@ export default function LogTable({ items, onOpen }) {
     ['photo', 'Photo', log => indicator(Image, Boolean(log.photo.trim()))],
     ['actions', 'Actions', log => (
       <div className="log-actions">
-        {actions.map(([label, Icon]) => (
+        {actions.filter(action => admin || action[0] !== 'Delete').map(([label, Icon]) => (
           <button key={label} type="button" title={label} aria-label={label + ' ' + logLabel(log)}
             onClick={() => onOpen(label.toLowerCase(), log)}><Icon size={16} aria-hidden="true" /><span>{label}</span></button>
         ))}

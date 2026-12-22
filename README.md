@@ -2,6 +2,14 @@
 
 wildTasks is a project and field operations management system for projects, tasks, users, and field logs.
 
+## Phase 14 — authentication and authorization
+
+Start with [Windows setup](docs/authentication-setup.md), [backup and migration](docs/phase-14-migration.md), [permissions](docs/authorization-matrix.md) and [verification](docs/authentication-testing.md). See the [implementation report](docs/phase-14-report.md). Earlier phase examples describe their original contracts. Use the current session, permissions and extended schemas for all business requests.
+
+Google Identity Services supplies a credential bound to a one-use challenge. Express verifies it and links an active, pre-registered account. A server session governs the React shell and every protected API. Only application health is public among data and health routes. The login flow uses POST /api/auth/challenge and POST /api/auth/google. GET /api/auth/me restores identity. POST /api/auth/logout ends the session. Writes require the configured Origin and X-WildTasks header set to 1.
+
+Administrators manage accounts and global data. Regular users see assigned tasks and related projects, edit shared progress and manage their own observations without deletion. Analytics follow the same scope. Use trusted loopback only. Never use the production spreadsheet for setup.
+
 ## Phase 13 — dashboard and analytics
 
 Open the [dashboard](http://localhost:5173/dashboard) for a read-only snapshot. Select a total to open its management page. Refresh updates the summary independently of connection checks. See the [Windows guide](docs/dashboard-testing.md), [GET-only collection](docs/postman/wildTasks-phase-13.postman_collection.json) and [implementation report](docs/phase-13-report.md). The user confirmed Phase 11 and Phase 12 on Windows. Keep this application on trusted loopback interfaces.
@@ -35,15 +43,15 @@ HTTP 200 returns `success: true`, `message: "Dashboard retrieved successfully"` 
 
 ### Phase 12 — field log management frontend
 
-Open [Field Logs](http://localhost:5173/logs) to record observations, survey numbers, optional coordinates and photo references. Read the [Windows walkthrough](docs/log-frontend-testing.md) before trying writes on the disposable `wildTasks_TEST` spreadsheet. The [Phase 12 report](docs/phase-12-report.md) includes verification results and screenshots. Keep this unauthenticated app on a trusted local computer.
+Open [Field Logs](http://localhost:5173/logs) to record observations, survey numbers, optional coordinates and photo references. Read the [Windows walkthrough](docs/log-frontend-testing.md) before trying writes on the disposable `wildTasks_TEST` spreadsheet. The [Phase 12 report](docs/phase-12-report.md) includes verification results and screenshots.
 
 ### Phase 11 — task management frontend
 
-Open [Tasks](http://localhost:5173/tasks) after starting both servers to plan activities, assign users and update progress. The [Windows walkthrough](docs/task-frontend-testing.md) covers a complete test on the disposable `wildTasks_TEST` spreadsheet. The [Phase 11 report](docs/phase-11-report.md) records offline and browser results. Use only a trusted local environment until authentication and authorization arrive in Phase 14.
+Open [Tasks](http://localhost:5173/tasks) after starting both servers to plan activities, assign users and update progress. The [Windows walkthrough](docs/task-frontend-testing.md) covers a complete test on the disposable `wildTasks_TEST` spreadsheet. The [Phase 11 report](docs/phase-11-report.md) records offline and browser results.
 
 ### Phase 10 — user management frontend
 
-Open [Users](http://localhost:5173/users) to manage team contact details. The page uses all five existing User API endpoints. See the [Windows testing guide](docs/user-frontend-testing.md) for a safe walkthrough on `wildTasks_TEST` and the [Phase 10 report](docs/phase-10-report.md) for test results and screenshots. This remains a trusted local development application until Phase 14. User types grant no permissions. The user confirmed the Phase 10 Windows checks, including Google Sheets integration and project regression testing.
+Open [Users](http://localhost:5173/users) to manage team contact details. The page uses all five existing User API endpoints. See the [Windows testing guide](docs/user-frontend-testing.md) for a safe walkthrough on `wildTasks_TEST` and the [Phase 10 report](docs/phase-10-report.md) for test results and screenshots. The user confirmed the Phase 10 Windows checks, including Google Sheets integration and project regression testing.
 
 ### Phase 9 — project management frontend
 
@@ -55,7 +63,7 @@ Open the [Windows walkthrough](docs/frontend-layout-testing.md) to run the works
 
 ### Backend through Phase 7
 
-The backend provides project, user, task and field log REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Both health routes and the frontend remain available. Authentication and authorization are planned for Phase 14. **Keep the unauthenticated API on loopback and use a disposable spreadsheet for manual write tests.**
+The backend provides project, user, task and field log REST APIs with search, filtering, sorting and pagination. It uses the existing Google Sheets repositories in **readonly mode by default**. Sign-in requires a migrated writable test file. Database health requires a session.
 
 The user confirmed local live verification of Phases 6 and 7 and chose to continue using the disposable `wildTasks_TEST` file in readwrite mode locally. Keep the original spreadsheet protected. The [Phase 7 report](docs/phase-07-report.md) records the isolated tests and status of live verification. See also [Phase 1](docs/phase-01-report.md), [Phase 2](docs/phase-02-report.md), [Phase 3](docs/phase-03-report.md), [Phase 4](docs/phase-04-report.md), [Phase 5](docs/phase-05-report.md) and [Phase 6](docs/phase-06-report.md).
 
@@ -65,7 +73,7 @@ The user confirmed local live verification of Phases 6 and 7 and chose to contin
 - **Backend** uses Node.js, CommonJS, Express, Helmet, CORS, dotenv, and Zod. `app.js` configures middleware, health routes and lazy project, user, task and field log routing. `server.js` starts the listener. Tests exercise the app on an ephemeral loopback port.
 - **Data layer** uses `googleapis` with GoogleAuth, a lazy, cached service account client and a scope selected by access mode. The health controller calls `backend/database/connection.js`. Schema definitions live in `backend/database/schemas/sheetSchemas.js`.
 
-Project, user, task and field log routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep all Google authentication and API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
+Project, user, task and field log routes validate inputs with Zod. Controllers pass parsed data to services, which handle business rules through injected repositories. Each service works with logical records and UUIDs. Tests can inject isolated repositories with `createApp({ repositories })`. Keep Sheets service authentication and Sheets API calls inside `backend/database/`. Never put credentials in frontend code or in `VITE_*` variables.
 
 ## Installation
 
@@ -100,7 +108,7 @@ cd frontend
 npm run dev
 ```
 
-Open <http://localhost:5173>. Use this exact origin for the backend's default CORS policy. Vite uses strict port 5173. The preferred public setting in `frontend/.env` is `VITE_API_URL=http://127.0.0.1:5000/api`. The app checks this first, then the older `VITE_API_BASE_URL`, then the loopback default. Use an absolute HTTP(S) URL ending in `/api`. Restart Vite after editing it. Every `VITE_*` value can appear in a browser bundle.
+Open <http://localhost:5173>. Vite uses strict port 5173 and proxies /api to the backend on 127.0.0.1:5000 during local development. Other builds retain VITE_API_URL and legacy VITE_API_BASE_URL support. Every VITE_* value is public.
 
 To build and inspect the production bundle, run these commands in `frontend/`.
 
@@ -177,7 +185,7 @@ A healthy server returns HTTP 200 with this JSON body.
 
 ## Configure and verify Google Sheets
 
-Follow the [Google Sheets setup guide](docs/google-sheets-setup.md) for Windows PowerShell or Linux. Enable Google Sheets API, create a service account, and share the existing wildTasks spreadsheet with that account as a **Viewer**. Store its approved JSON key privately as `backend/credentials.json`. In `backend/.env`, set `SPREADSHEET_ID` to the spreadsheet ID from its URL and `GOOGLE_APPLICATION_CREDENTIALS=./credentials.json`. Relative key paths resolve from `backend/`. Restart after changing the settings.
+See the [Google Sheets setup guide](docs/google-sheets-setup.md) for service account basics. For Phase 14 use only the disposable wildTasks_TEST file and follow [authentication setup](docs/authentication-setup.md). Viewer permission supports reads only.
 
 Run the following from the project root. No running server is required for these commands.
 
@@ -273,7 +281,7 @@ A minimal JSON creation request for the disposable test spreadsheet is shown bel
 
 - Supply a valid email of up to 254 characters after trimming and lowercasing. Duplicate checks normalize stored values too. Mobile numbers can repeat.
 - Send `mobile` as a string. After trimming, accept a 10-digit Indian number starting with 6–9 or `+` followed by 8–15 digits. Keep all digits and the plus sign. Use no embedded spaces, dashes or parentheses.
-- The optional `type` is `user` or `admin`. POST defaults to `user`. **Type is metadata only** and grants no privileges. No password or login fields are supported.
+- The optional `type` is `user` or `admin`. POST defaults to `user` with `isActive: false`. Administrators can manage activation and roles. Google subjects and last login timestamps are server-controlled.
 - PUT requires at least one supplied field, for example `{"mobile":"+12025550124"}`. It preserves omitted fields and allows the current email. Never send `userId` in a body. Unknown fields are rejected.
 
 Try `GET /api/users?search=example&type=user&page=1&limit=5&sortBy=email&sortOrder=desc`. Only the list route accepts query parameters. Unknown and repeated keys produce HTTP 400.
@@ -494,4 +502,4 @@ Supply at least one managed non-ID field for a create or patch. Missing fields o
 
 Filtering, sorting and pagination run in memory after reading the managed range. A malformed application record can prevent a scan even if that record would be filtered out. The database health check validates headers only. Counts require the separate repository command.
 
-The backend includes health, dashboard, project, user, task and field log endpoints. Projects, Users, Tasks and Field Logs have editing interfaces. Maps, continuous GPS tracking, photo uploads, background notifications, automatic scheduling, login and authorization remain unavailable. A successful health check does not establish write access.
+The backend includes health, dashboard, project, user, task and field log endpoints. Projects, Users, Tasks and Field Logs have editing interfaces. Maps, continuous GPS tracking, photo uploads, background notifications, and automatic scheduling remain unavailable. A successful health check does not establish write access.

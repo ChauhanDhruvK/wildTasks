@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 
 process.env.GOOGLE_APPLICATION_CREDENTIALS = '';
-const { createApp } = require('../app');
+const { createApp } = require('./adminApp');
 const { DatabaseError } = require('../database/errors');
 const database = require('../database/connection');
 const { fixture } = require('./repositoryFixture');
@@ -130,14 +130,14 @@ test('POST returns 201 with a generated UUID, normalized email and default user 
   const response = await request('POST', path, { email: ' Test.User@Example.COM ', mobile: ' 9876543210 ' });
   const userId = response.body.data.userId;
   assert.deepEqual(response, {
-    status: 201, body: { success: true, message: 'User created successfully', data: { ...input, userId, type: 'user' } },
+    status: 201, body: { success: true, message: 'User created successfully', data: { ...input, userId, type: 'user', isActive: false } },
   });
   const lookup = await request('GET', path + '/' + userId);
   assert.equal(lookup.status, 200);
   assert.deepEqual(lookup.body.data, response.body.data);
 });
 
-test('POST permits admin metadata with a plus-prefixed mobile string', async (t) => {
+test('POST permits an inactive administrator with a plus-prefixed mobile string', async (t) => {
   const request = await api(t);
   const result = await request('POST', path, { ...input, type: 'admin', mobile: ' +0012345678 ' });
   assert.equal(result.status, 201);
@@ -252,11 +252,11 @@ test('offline Sheets CRUD preserves headers, blank-ID references, gaps, unrelate
   const created = await request('POST', path, input);
   assert.equal(created.status, 201);
   const { userId } = created.body.data;
-  assert.deepEqual(offline.tabs.users.at(-1), [userId, input.email, input.mobile, 'user']);
+  assert.deepEqual(offline.tabs.users.at(-1), [userId, input.email, input.mobile, 'user', '', false, '']);
   const url = path + '/' + userId;
   assert.deepEqual((await request('GET', url)).body.data, created.body.data);
   assert.equal((await request('PUT', url, { mobile: '+0012345678' })).status, 200);
-  assert.deepEqual(offline.tabs.users.at(-1), [userId, input.email, '+0012345678', 'user']);
+  assert.deepEqual(offline.tabs.users.at(-1), [userId, input.email, '+0012345678', 'user', '', false, '']);
   assert.equal((await request('DELETE', url)).status, 200);
   assert.deepEqual(offline.tabs, before);
   assert.deepEqual(offline.writes.map((entry) => entry.operation), ['append', 'update', 'delete']);

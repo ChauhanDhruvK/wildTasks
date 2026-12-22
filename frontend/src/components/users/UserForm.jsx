@@ -7,8 +7,8 @@ import { userInput } from './userFields'
 
 export default function UserForm({ original, saving, blocked, failure, feedback, onSave, onCancel }) {
   const [values, setValues] = useState(() => original
-    ? { email: original.email, mobile: original.mobile, type: original.type }
-    : { email: '', mobile: '', type: 'user' })
+    ? { email: original.email, mobile: original.mobile, type: original.type, isActive: original.isActive }
+    : { email: '', mobile: '', type: 'user', isActive: false })
   const [errors, setErrors] = useState({})
   const form = useRef(null)
   const { changes, errors: validation } = userInput(values, original)
@@ -55,9 +55,14 @@ export default function UserForm({ original, saving, blocked, failure, feedback,
           placeholder="name@example.com" {...field('email')} />
         <Input label="Mobile Number" type="tel" inputMode="tel"
           hint="10 digits starting with 6–9, or + and 8–15 digits." {...field('mobile')} />
-        <Select label="User Type" hint="User type is a label only. It grants no permissions." {...field('type')}>
+        <Select label="User Type" hint="Admins can manage all records and accounts." {...field('type')}>
           {userTypes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
         </Select>
+        <label className="flex items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" checked={values.isActive} onChange={event => setValues({ ...values, isActive: event.target.checked })} />
+          Active account
+        </label>
+        <p className="text-sm text-muted">Enable sign-in only after verifying this person's identity and role.</p>
       </fieldset>
       {feedback && <div className="mt-4">{feedback}</div>}
       <div className="user-dialog-actions">

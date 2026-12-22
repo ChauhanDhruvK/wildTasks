@@ -22,6 +22,8 @@ export default function UserDetails({ user, onClose, onEdit }) {
           <dt className="mb-1 text-muted">User Type</dt>
           <dd><UserTypeBadge type={user.type} /></dd>
         </div>
+        <div><dt>Account</dt><dd>{user.isActive ? 'Active' : 'Inactive'}</dd></div>
+        <div><dt>Last login</dt><dd>{user.lastLoginAt || 'No recorded sign-in'}</dd></div>
       </dl>
       <div className="user-dialog-actions">
         <Button variant="secondary" onClick={onClose}>Close</Button>

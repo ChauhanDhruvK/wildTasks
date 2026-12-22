@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import App from '../src/App'
+import BaseApp from '../src/App'
+import asAdmin from './asAdmin'
+const App = asAdmin(BaseApp)
 import { getDashboardSummary } from '../src/services/dashboardService'
 import { data, empty, none } from './dashboardFixture.json'
 

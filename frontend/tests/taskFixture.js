@@ -2,7 +2,9 @@ import { createElement } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, vi } from 'vitest'
-import TasksPage from '../src/pages/TasksPage'
+import BaseTasksPage from '../src/pages/TasksPage'
+import asAdmin from './asAdmin'
+const TasksPage = asAdmin(BaseTasksPage)
 
 export const id = n => '10000000-0000-4000-8000-' + String(n).padStart(12, '0')
 export const project = {

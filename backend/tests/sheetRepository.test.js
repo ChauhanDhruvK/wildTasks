@@ -21,8 +21,8 @@ test('all four adapters share lazy injection, use the right schemas and preserve
   const cases = [
     ['projects', 'projectId', { projectName: 'p' }, "'projects'!A1:E"],
     ['tasks', 'taskId', { desc: '=1+1', userIds: ['123', '456'] }, "'tasks'!A1:K"],
-    ['users', 'userId', { mobile: '0070', type: 'user' }, "'users'!A1:D"],
-    ['logs', 'id', { surveyno: '00021', round: 'R', lat: 0, long: 12.5 }, "'log'!A1:M"],
+    ['users', 'userId', { mobile: '0070', type: 'user' }, "'users'!A1:G"],
+    ['logs', 'id', { surveyno: '00021', round: 'R', lat: 0, long: 12.5 }, "'log'!A1:P"],
   ];
   for (const [entity, key, input, range] of cases) {
     const repository = repositories[entity];
@@ -157,10 +157,10 @@ test('the last ID check prevents a stale write to a shifted reference row', asyn
 });
 
 test('patches preserve unrelated cells and row deletion refuses unmanaged values or formulas', async () => {
-  const user = ['u', '=FORMULA()', '007', 'user', '=EXTRA()'];
+  const user = ['u', '=FORMULA()', '007', 'user', '', '', '', '=EXTRA()'];
   const { repositories: { users }, tabs, writes } = fixture({ rows: { users: [user] } });
   await users.update('u', { type: 'admin' });
-  assert.deepEqual(tabs.users[1], ['u', '=FORMULA()', '007', 'admin', '=EXTRA()']);
+  assert.deepEqual(tabs.users[1], ['u', '=FORMULA()', '007', 'admin', '', '', '', '=EXTRA()']);
   await assert.rejects(users.delete('u'), { code: 'SCHEMA_MISMATCH' });
   assert.equal(writes.length, 1);
 });

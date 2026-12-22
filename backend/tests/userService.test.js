@@ -63,8 +63,8 @@ test('creation delegates UUID generation and saves a normalized email with defau
   const create = t.mock.method(users, 'create');
   const result = await service.createUser({ email: '  TEST.User@Example.COM ', mobile: ' 9876543210 ' });
   assert.match(result.userId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  assert.deepEqual(create.mock.calls[0].arguments, [{ ...input, type: 'user' }]);
-  assert.deepEqual(result, { ...input, userId: result.userId, type: 'user' });
+  assert.deepEqual(create.mock.calls[0].arguments, [{ ...input, type: 'user', isActive: false }]);
+  assert.deepEqual(result, { ...input, userId: result.userId, type: 'user', isActive: false });
   assert.deepEqual(await users.getById(result.userId), result);
 });
 

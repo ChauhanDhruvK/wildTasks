@@ -1,4 +1,12 @@
 const messages = {
+  AUTH_REQUIRED: 'Sign in again.',
+  IDENTITY_REJECTED: 'Sign-in could not be verified.',
+  ACCOUNT_DENIED: 'Sign-in unavailable for this account. Contact an administrator.',
+  FORBIDDEN: 'Access denied.',
+  AUTH_UNAVAILABLE: 'Authentication is unavailable.',
+  LAST_ADMIN: 'Keep at least one active, linked administrator.',
+  IDENTITY_LOCKED: 'Linked account email cannot be changed.',
+  USER_HAS_LOGS: 'Deactivate the user to preserve field log ownership.',
   LOG_NOT_FOUND: 'Field log not found',
   TASK_DATE_OUTSIDE_PROJECT: 'Task dates must fall within the project dates',
   TASK_PROGRESS_CONFLICT: 'Task status and completion percentage are inconsistent',

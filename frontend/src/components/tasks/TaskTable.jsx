@@ -1,3 +1,4 @@
+import { useAdmin } from '../../context/AuthContext'
 import { Eye, Pencil, Trash2, Users } from 'lucide-react'
 import DataTable from '../ui/DataTable'
 import StatusBadge from '../ui/StatusBadge'
@@ -24,6 +25,7 @@ function Assignments({ ids, users }) {
 }
 
 export default function TaskTable({ items, lookups, onOpen }) {
+  const admin = useAdmin()
   const { projects, users } = lookups
   const columns = [
     { key: 'taskName', label: 'Task Name', render: task => (
@@ -32,7 +34,7 @@ export default function TaskTable({ items, lookups, onOpen }) {
     { key: 'projectId', label: 'Project', render: task => (
       projects.loading && !projects.records.size ? 'Loading…' : projects.label(task.projectId)
     ) },
-    { key: 'userIds', label: 'Assigned Users', render: task => <Assignments ids={task.userIds} users={users} /> },
+    { key: 'userIds', label: 'Assigned Users', render: task => admin ? <Assignments ids={task.userIds} users={users} /> : 'Assigned to me' },
     { key: 'taskStatus', label: 'Status', render: task => <StatusBadge value={task.taskStatus} /> },
     { key: 'taskCompletedPercentage', label: 'Progress', render: task => <TaskProgress value={task.taskCompletedPercentage} /> },
     { key: 'taskFreq', label: 'Frequency', render: task => task.taskFreq },
@@ -42,7 +44,7 @@ export default function TaskTable({ items, lookups, onOpen }) {
     })),
     { key: 'actions', label: 'Actions', render: task => (
       <div className="task-actions">
-        {actions.map(({ label, mode, icon: Icon }) => (
+        {actions.filter(action => admin || action.mode !== 'delete').map(({ label, mode, icon: Icon }) => (
           <button type="button" key={mode} title={label} aria-label={label + ' ' + task.taskName}
             onClick={() => onOpen(mode, task)}><Icon size={16} aria-hidden="true" /><span>{label}</span></button>
         ))}

@@ -18,6 +18,7 @@ const assigned = {
 
 function memory(users = [], tasks = []) {
   return {
+    logs: new InMemoryRepository({ schema: schemas.log }),
     users: new InMemoryRepository({ schema: schemas.users, records: users }),
     tasks: new InMemoryRepository({ schema: schemas.tasks, records: tasks }),
   };

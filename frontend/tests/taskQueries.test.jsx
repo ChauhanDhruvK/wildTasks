@@ -1,7 +1,9 @@
 import { MemoryRouter } from 'react-router-dom'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import TasksPage from '../src/pages/TasksPage'
+import BaseTasksPage from '../src/pages/TasksPage'
+import asAdmin from './asAdmin'
+const TasksPage = asAdmin(BaseTasksPage)
 import { getAllTasks, getTaskById, deleteTask } from '../src/services/taskService'
 import { id, task, project, nextProject, ada, ben, button, field, set, setup, start, page,
   success, failure, last, dialog } from './taskFixture'

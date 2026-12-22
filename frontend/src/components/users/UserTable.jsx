@@ -20,7 +20,8 @@ export default function UserTable({ items, onOpen }) {
       ),
     },
     { key: 'mobile', label: 'Mobile Number', render: user => <span className="tabular-nums text-muted">{user.mobile}</span> },
-    { key: 'type', label: 'User Type', render: user => <UserTypeBadge type={user.type} /> },
+    { key: 'type', label: 'User Type', render: user => <><UserTypeBadge type={user.type} />
+      <span className="ml-2 text-xs">{user.isActive ? 'Active' : 'Inactive'}</span></> },
     {
       key: 'actions', label: 'Actions',
       render: user => (

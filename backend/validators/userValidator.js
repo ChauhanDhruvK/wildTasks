@@ -14,9 +14,10 @@ const fields = {
   mobile: z.string({ error: 'A mobile number is required as a string.' }).trim()
     .regex(/^(?:[6-9]\d{9}|\+\d{8,15})$/, 'Use a 10-digit Indian mobile number or + followed by 8 to 15 digits.'),
   type,
+  isActive: z.boolean().optional(),
 };
 
-const createUserSchema = z.strictObject({ ...fields, type: type.default('user') });
+const createUserSchema = z.strictObject({ ...fields, type: type.default('user'), isActive: z.boolean().default(false) });
 
 const updateUserSchema = z.strictObject(fields).partial().refine(
   (patch) => Object.values(patch).some((value) => value !== undefined),

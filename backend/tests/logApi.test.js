@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 
 process.env.GOOGLE_APPLICATION_CREDENTIALS = '';
-const { createApp } = require('../app');
+const { createApp, actor, instant } = require('./adminApp');
 const database = require('../database/connection');
 const { DatabaseError } = require('../database/errors');
 const { mockConnection } = require('./sheetsFixture');
@@ -55,7 +55,7 @@ test('field log HTTP lifecycle returns the canonical response and preserves omit
   const created = await send('POST', path, { ...minimal, desc: '  ' + minimal.desc + '  ' });
   const { id } = created.body.data;
   assert.match(id, /^[\da-f-]{36}$/);
-  let record = { id, ...minimal, ...empty };
+  let record = { id, ...minimal, ...empty, createdBy: actor.userId, createdAt: instant, updatedAt: instant };
   assert.deepEqual(created, success(record, 'Field log created successfully', 201));
   const url = path + '/' + id;
   assert.deepEqual(await send('GET', url), success(record, 'Field log retrieved successfully'));
@@ -154,7 +154,7 @@ test('GET accepts all ten sort fields and rejects invalid or repeated query valu
   ]) failure(await send('GET', path + '?' + query));
 });
 
-test('Sheets appends RAW A:M, updates just the requested cells and deletes the correct physical row', async (t) => {
+test('Sheets appends RAW A:P, updates just the requested cells and deletes the correct physical row', async (t) => {
   const sheet = offline([second]);
   const initial = structuredClone(sheet.tabs);
   assert.equal(initial.log[0][3], 'round ');
@@ -172,7 +172,7 @@ test('Sheets appends RAW A:M, updates just the requested cells and deletes the c
   assert.equal(cells[12], input.photo);
   assert.equal(sheet.writes[0].params.valueInputOption, 'RAW');
   assert.equal(sheet.writes[0].params.insertDataOption, 'INSERT_ROWS');
-  assert.equal(sheet.writes[0].params.range, "'log'!A1:M");
+  assert.equal(sheet.writes[0].params.range, "'log'!A1:P");
   assert.deepEqual((await send('GET', url)).body.data, record);
   const target = sheet.tabs.log.length;
   const pair = { lat: 0, long: 72.654321987 };
@@ -181,6 +181,7 @@ test('Sheets appends RAW A:M, updates just the requested cells and deletes the c
   assert.equal(sheet.writes[1].params.requestBody.valueInputOption, 'RAW');
   assert.deepEqual(sheet.writes[1].params.requestBody.data, [
     { range: "'log'!K" + target, values: [[0]] }, { range: "'log'!L" + target, values: [[pair.long]] },
+    { range: "'log'!P" + target, values: [[instant]] },
   ]);
   assert.deepEqual(cells, row(updated.body.data));
   const clearing = await send('PUT', url, { lat: '', long: '' });
@@ -201,7 +202,7 @@ test('missing trailing coordinates stay blank in both reads and RAW writes', asy
   assert.deepEqual((await send('GET', path + '/' + third.id)).body.data, third);
   const created = await send('POST', path, minimal);
   assert.equal(created.status, 201);
-  assert.deepEqual(sheet.tabs.log.at(-1).slice(10), ['', '', '']);
+  assert.deepEqual(sheet.tabs.log.at(-1).slice(10), ['', '', '', actor.userId, instant, instant]);
   assert.equal((await send('GET', path + '?hasLocation=true')).body.data.pagination.totalItems, 0);
 });
 

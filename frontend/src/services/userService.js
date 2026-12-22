@@ -15,7 +15,7 @@ function checkUser(record, expectedId) {
     || typeof record.email !== 'string' || typeof record.mobile !== 'string'
     || !userTypes.some(option => option.value === record.type)) invalidResponse()
   const { userId, email, mobile, type } = record
-  return { userId, email, mobile, type }
+  return { userId, email, mobile, type, isActive: record.isActive === true, lastLoginAt: record.lastLoginAt }
 }
 
 export async function getAllUsers(query, options) {

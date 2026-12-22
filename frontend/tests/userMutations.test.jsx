@@ -87,7 +87,7 @@ it('creates with a normalized email and no ID, keeping search, type and sorting 
   fetch.mockResolvedValueOnce(success(other, 201))
   await user.click(button('Create User'))
   expect(request(-2)).toMatchObject({ method: 'POST', path: '/api/users' })
-  expect(request(-2).body).toEqual({ email: other.email, mobile: other.mobile, type: 'user' })
+  expect(request(-2).body).toEqual({ email: other.email, mobile: other.mobile, type: 'user', isActive: false })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByText(/User created successfully.*filters may hide/)).toBeTruthy()
   expect(request().query).toMatchObject({ search: 'arden', type: 'admin', sortOrder: 'desc' })

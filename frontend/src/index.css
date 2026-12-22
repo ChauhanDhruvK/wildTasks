@@ -404,7 +404,8 @@
     .service-value { font-size: 12px; padding: 4px 8px; gap: 5px; }
   }
   @media (max-width: 374px) {
-    .header-tools .avatar, .service-icon { display: none; }
+    .service-icon { display: none; }
+    .header-tools .connection-trigger { max-width: 30px; overflow: hidden; white-space: nowrap; font-size: 0; }
     .quick-card { padding: 13px; }
     .welcome { padding-inline: 16px; }
     .app-shell { --gutter: 12px; }

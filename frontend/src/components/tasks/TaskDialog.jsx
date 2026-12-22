@@ -1,3 +1,5 @@
+import ProgressForm from './ProgressForm'
+import { useAdmin } from '../../context/AuthContext'
 import useRecordDialog from '../../hooks/useRecordDialog'
 import { getTaskById, createTask, updateTask, deleteTask } from '../../services/taskService'
 import ConfirmDialog from '../ui/ConfirmDialog'
@@ -12,6 +14,7 @@ const titles = { create: 'New Task', view: 'Task details', edit: 'Edit Task' }
 const warning = 'The operation may have succeeded. Refresh the task list and verify the record before retrying.'
 
 export default function TaskDialog({ mode, task, lookups, onEdit, onClose, onComplete }) {
+  const admin = useAdmin()
   const id = task?.taskId
   const { latest, needsRead, readError, retry, saving, failure, uncertain, submit, isPending } =
     useRecordDialog({ mode, id, load: getTaskById, onComplete })
@@ -48,7 +51,7 @@ export default function TaskDialog({ mode, task, lookups, onEdit, onClose, onCom
       onCancel={close} onConfirm={() => save()} loading={saving} disabled={blocked} feedback={feedback} />
   }
   return (
-    <Modal open className="task-modal" title={titles[mode]} onClose={close} busy={saving}>
+    <Modal open className="task-modal" title={!admin && mode === 'edit' ? 'Update progress' : titles[mode]} onClose={close} busy={saving}>
       {readError ? (
         <ErrorState title={readError.code === 'TASK_NOT_FOUND' ? 'Task not found' : 'Unable to load task'}
           message={readError.message} onRetry={retry} />
@@ -56,6 +59,8 @@ export default function TaskDialog({ mode, task, lookups, onEdit, onClose, onCom
         <LoadingState message="Loading task…" />
       ) : mode === 'view' ? (
         <TaskDetails task={latest} lookups={lookups} onClose={close} onEdit={onEdit} />
+      ) : !admin ? (
+        <ProgressForm original={latest} saving={saving} blocked={blocked} feedback={feedback} onSave={save} onCancel={close} />
       ) : (
         <TaskForm original={latest} lookups={lookups} saving={saving} blocked={blocked} failure={failure}
           feedback={feedback} onSave={save} onCancel={close} />

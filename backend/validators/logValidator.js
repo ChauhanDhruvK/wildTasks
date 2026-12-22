@@ -51,7 +51,7 @@ const updateLogSchema = z.strictObject(fields).partial()
   .refine((patch) => Object.values(patch).some((value) => value !== undefined),
     'Supply at least one field to update.')
   .refine(paired, pairError);
-const recordSchema = z.strictObject({ id: uuid, ...fields }).refine(paired, pairError);
+const recordSchema = z.strictObject({ id: uuid, ...fields, createdBy: uuid.optional(), createdAt: z.iso.datetime().optional(), updatedAt: z.iso.datetime().optional() }).refine(paired, pairError);
 const logIdSchema = z.strictObject({ id: uuid });
 
 const textFilters = ['div', 'range', 'round', 'beat', 'village', 'surveyno', 'logType', 'logSubType'];

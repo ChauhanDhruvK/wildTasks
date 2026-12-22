@@ -1,8 +1,10 @@
+import { useAdmin } from '../../context/AuthContext'
 import { Link, NavLink } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { navigation } from '../../config/navigation'
 
 export default function Sidebar({ collapsed = false, onClose }) {
+  const admin = useAdmin()
   return (
     <div className={`sidebar ${collapsed ? 'compact' : ''}`}>
       <div className="brand-row">
@@ -18,7 +20,7 @@ export default function Sidebar({ collapsed = false, onClose }) {
       </div>
       <nav aria-label="Main navigation">
         {!collapsed && <p className="nav-caption">Main menu</p>}
-        {navigation.map(({ path, label, icon: Icon }) => (
+        {navigation.filter(item => admin || !['/users', '/settings'].includes(item.path)).map(({ path, label, icon: Icon }) => (
           <NavLink end key={path} to={path} title={collapsed ? label : undefined} aria-label={label} onClick={onClose}
             className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
             <Icon size={21} aria-hidden="true" />

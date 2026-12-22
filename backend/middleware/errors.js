@@ -5,6 +5,14 @@ const { DatabaseError } = require('../database/errors');
 const AppError = require('../utils/appError');
 
 const appStatuses = {
+  AUTH_REQUIRED: 401,
+  IDENTITY_REJECTED: 401,
+  ACCOUNT_DENIED: 403,
+  FORBIDDEN: 403,
+  AUTH_UNAVAILABLE: 503,
+  LAST_ADMIN: 409,
+  IDENTITY_LOCKED: 409,
+  USER_HAS_LOGS: 409,
   LOG_NOT_FOUND: 404,
   VALIDATION_ERROR: 400,
   TASK_DATE_OUTSIDE_PROJECT: 400,

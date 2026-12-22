@@ -5,7 +5,7 @@ const { once } = require('node:events');
 // Disable local credentials in this isolated test process, even if a key exists.
 process.env.GOOGLE_APPLICATION_CREDENTIALS = '';
 process.env.NODE_ENV = 'development';
-const app = require('../app');
+const app = require('./adminApp').createApp();
 const database = require('../database/connection');
 const { mockConnection } = require('./sheetsFixture');
 

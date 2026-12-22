@@ -1,3 +1,4 @@
+import { useAdmin } from '../../context/AuthContext'
 import { Eye, FolderClosed, Pencil, Trash2 } from 'lucide-react'
 import DataTable from '../ui/DataTable'
 import StatusBadge from '../ui/StatusBadge'
@@ -10,6 +11,7 @@ const actions = [
 ]
 
 export default function ProjectTable({ items, onOpen }) {
+  const admin = useAdmin()
   const columns = [
     {
       key: 'projectName', label: 'Project Name',
@@ -36,7 +38,7 @@ export default function ProjectTable({ items, onOpen }) {
       key: 'actions', label: 'Actions',
       render: project => (
         <div className="project-actions">
-          {actions.map(({ label, mode, icon: Icon }) => (
+          {actions.filter(action => admin || action.mode === 'view').map(({ label, mode, icon: Icon }) => (
             <button type="button" key={mode} className={'project-' + mode}
               title={label} aria-label={label + ' ' + project.projectName} onClick={() => onOpen(mode, project)}>
               <Icon size={17} aria-hidden="true" /><span>{label}</span>

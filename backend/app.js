@@ -22,14 +22,18 @@ const { createDashboardRoutes } = require('./routes/dashboardRoutes');
 const { createDashboardController } = require('./controllers/dashboardController');
 const { createDashboardService } = require('./services/dashboardService');
 
+const createAuth = require('./middleware/auth');
+const { allow, personal, managedUsers } = require('./services/accessPolicy');
+
 function projectRouter({ projects, tasks }) {
   const service = createProjectService({ projectRepository: projects, taskRepository: tasks });
   return createProjectRoutes(createProjectController(service));
 }
 
-function userRouter({ users, tasks }) {
+function userRouter(repos, actor, clock, revoke, recheck) {
+  const { users, tasks } = repos;
   const service = createUserService({ userRepository: users, taskRepository: tasks });
-  return createUserRoutes(createUserController(service));
+  return createUserRoutes(createUserController(managedUsers(service, repos, revoke, recheck)));
 }
 
 function taskRouter({ tasks, projects, users }) {
@@ -39,42 +43,44 @@ function taskRouter({ tasks, projects, users }) {
   return createTaskRoutes(createTaskController(service));
 }
 
-function logRouter({ logs }) {
-  const service = createLogService({ logRepository: logs });
+function logRouter({ logs }, actor, clock, revoke, recheck) {
+  const service = createLogService({ logRepository: logs, actor, clock, recheck });
   return createLogRoutes(createLogController(service));
 }
 
-function createApp({ repositories, clock } = {}) {
+function createApp({ repositories, clock, authenticate = createAuth, authOptions } = {}) {
   const app = express();
-
-  // Each router resolves only its dependencies, sharing one repository factory per app.
-  function lazyRouter(build) {
-    let router;
-    return (req, res, next) => {
-      repositories ??= createRepositories();
-      router ??= build(repositories);
-      return router(req, res, next);
-    };
+  // Share lazy storage handles without ever caching an actor or scoped result.
+  const handles = {};
+  for (const name of ['projects', 'users', 'tasks', 'logs']) {
+    let repository;
+    Object.defineProperty(handles, name, { get: () => repository ??= (repositories ??= createRepositories())[name] });
   }
+  const resolve = () => handles;
+  const auth = authenticate({ ...authOptions, repositories: resolve });
 
   app.use(helmet());
-  // Protect field observations and dashboard summaries even when JSON parsing fails before routing.
-  app.use(['/api/logs', '/api/dashboard'], (req, res, next) => {
+  app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use(cors({ origin: [FRONTEND_URL] }));
+  app.use(cors({ origin: [FRONTEND_URL], credentials: true }));
   app.use(express.json());
+  app.use('/api/health', healthRoutes(auth));
+  app.use('/api/auth', auth.middleware, auth.router);
 
-  app.use('/api/health', healthRoutes);
-  app.use('/api/projects', lazyRouter(projectRouter));
-  app.use('/api/users', lazyRouter(userRouter));
-  app.use('/api/tasks', lazyRouter(taskRouter));
-  app.use('/api/logs', lazyRouter(logRouter));
-
-  app.use('/api/dashboard', lazyRouter(repos =>
-    createDashboardRoutes(createDashboardController(createDashboardService(repos, clock)))));
-
+  function protect(resource, build) {
+    app.use('/api/' + resource, auth.middleware, auth.requireAuth, allow(resource), (req, res, next) => {
+      const repos = req.user.type === 'admin' ? resolve() : personal(resolve(), req.user);
+      const router = build(repos, req.user, clock, auth.revoke, req.recheck);
+      return router(req, res, next);
+    });
+  }
+  protect('projects', projectRouter);
+  protect('users', userRouter);
+  protect('tasks', taskRouter);
+  protect('logs', logRouter);
+  protect('dashboard', repos => createDashboardRoutes(createDashboardController(createDashboardService(repos, clock))));
   app.use(notFound);
   app.use(errorHandler);
   return app;

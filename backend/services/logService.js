@@ -26,7 +26,9 @@ async function mutateExisting(operation) {
   }
 }
 
-function createLogService({ logRepository }) {
+const { serializeAccount } = require('./authService');
+
+function createLogService({ logRepository, actor, clock = () => new Date(), recheck }) {
   async function getAllLogs(query = {}) {
     const options = parseInput(listLogsSchema, query);
     const term = options.search?.toLowerCase();
@@ -52,7 +54,12 @@ function createLogService({ logRepository }) {
 
   async function createLog(data) {
     const input = parseInput(createLogSchema, data);
-    return logRepository.create(input);
+    if (!actor) return logRepository.create(input);
+    return serializeAccount(async () => {
+      await recheck?.();
+      const stamp = clock().toISOString();
+      return logRepository.create({ ...input, createdBy: actor.userId, createdAt: stamp, updatedAt: stamp });
+    });
   }
 
   async function updateLog(id, data) {
@@ -60,6 +67,7 @@ function createLogService({ logRepository }) {
     return serializeLogMutation(async () => {
       const existing = await getLogById(id);
       parseInput(recordSchema, { ...existing, ...patch });
+      if (actor) patch.updatedAt = clock().toISOString();
       return mutateExisting(() => logRepository.update(id, patch));
     });
   }

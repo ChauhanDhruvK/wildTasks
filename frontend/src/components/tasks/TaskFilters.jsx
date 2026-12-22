@@ -1,3 +1,4 @@
+import { useAdmin } from '../../context/AuthContext'
 import { useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react'
 import { taskFrequencies, taskStatuses } from '../../config/statusConfig'
@@ -14,6 +15,7 @@ const sorts = {
 const empty = { userId: '', taskType: '', minPercentage: '', maxPercentage: '' }
 
 export default function TaskFilters({ list, lookups, onRefresh }) {
+  const admin = useAdmin()
   const { query, change, search, setSearch, loading } = list
   const { projects, users } = lookups
   const input = useRef(null)
@@ -100,11 +102,11 @@ export default function TaskFilters({ list, lookups, onRefresh }) {
         <button className="task-clear" type="button" onClick={clear}>Clear filters</button>
       </div>
       <form id="task-extra" hidden={!expanded} noValidate onSubmit={apply}>
-        <Select label="Assigned user" disabled={users.loading || users.error} {...additional('userId')}>
+        {admin && <Select label="Assigned user" disabled={users.loading || users.error} {...additional('userId')}>
           <option value="">All users</option>
           {extra.userId && !users.records.has(extra.userId) && <option value={extra.userId}>Unavailable user</option>}
           {[...users.records.values()].map(u => <option key={u.userId} value={u.userId}>{u.email}</option>)}
-        </Select>
+        </Select>}
         <Input label="Task type" placeholder="Exact type" {...additional('taskType')} />
         <Input label="Minimum %" type="number" min={0} max={100} step={1} {...additional('minPercentage')} />
         <Input label="Maximum %" type="number" min={0} max={100} step={1} {...additional('maxPercentage')} />

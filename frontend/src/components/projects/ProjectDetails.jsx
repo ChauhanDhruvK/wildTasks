@@ -1,9 +1,11 @@
+import { useAdmin } from '../../context/AuthContext'
 import { Pencil } from 'lucide-react'
 import Button from '../ui/Button'
 import StatusBadge from '../ui/StatusBadge'
 import { displayDate } from './projectFields'
 
 export default function ProjectDetails({ project, onClose, onEdit }) {
+  const admin = useAdmin()
   return (
     <>
       <dl className="grid grid-cols-2 gap-5 wrap-anywhere text-sm">
@@ -24,7 +26,7 @@ export default function ProjectDetails({ project, onClose, onEdit }) {
       </dl>
       <div className="project-dialog-actions">
         <Button variant="secondary" onClick={onClose}>Close</Button>
-        <Button onClick={onEdit}><Pencil size={16} aria-hidden="true" />Edit</Button>
+        {admin && <Button onClick={onEdit}><Pencil size={16} aria-hidden="true" />Edit</Button>}
       </div>
     </>
   )

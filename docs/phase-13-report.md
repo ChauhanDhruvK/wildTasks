@@ -199,3 +199,7 @@ The banner displays the browser’s local calendar date when the page renders. T
 - Chromium verified 320, 375, 768, 1024, 1440 and 1920 px. The portrait image loaded at 320 and 375 px and the landscape image at all four wider sizes. Text bounds stayed inside the banner without overlap or horizontal page overflow. Verified refresh, filters, chart and table figures, drawer focus, keyboard navigation through the four totals and record details. The banner stayed visible with a simulated 503 and an aborted summary request.
 - [Desktop at 1440 px](screenshots/phase-13-welcome-desktop.png) · [Mobile at 375 px](screenshots/phase-13-welcome-mobile.png). These Chromium captures use fictional in-memory Express repositories, simulated health and a fixed browser and API clock for repeatability.
 - Added permanent visual identity preservation instructions to `AGENTS.md`. No backend, API, schema, asset, environment, header, sidebar or CRUD changes. No live spreadsheet operations. Temporary servers were stopped. This correction awaits review.
+
+## Subsequent Windows verification and design correction
+
+The user confirmed successful Phase 13 local Windows verification. The approved welcome banner and artwork correction was committed as `c6b5995` on main. The Phase 14 baseline independently passed 507 backend and 281 frontend tests with the restored banner and a successful build. This note preserves the original Cloud results.

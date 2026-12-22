@@ -1,0 +1,377 @@
+{
+  "info": {
+    "name": "wildTasks Phase 14 — Local session checks",
+    "description": "Use only on localhost. Run each folder separately with the matching session. Do not export cookies. See docs/authentication-testing.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5173",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Public and signed out",
+      "item": [
+        {
+          "name": "Application health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Authentication status without session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(401); pm.expect(pm.response.json().success).to.equal(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unauthenticated projects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/projects",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(401); pm.expect(pm.response.json().success).to.equal(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login challenge",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/challenge",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost:5173"
+              },
+              {
+                "key": "X-WildTasks",
+                "value": "1"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Administrator",
+      "item": [
+        {
+          "name": "Current admin",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Database health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health/database",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registered users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users?limit=1",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Global dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard/summary",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Regular user",
+      "item": [
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Personal dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard/summary",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My projects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/projects",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Own logs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Directory forbidden",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(403); pm.expect(pm.response.json().success).to.equal(false); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "End session",
+      "item": [
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost:5173"
+              },
+              {
+                "key": "X-WildTasks",
+                "value": "1"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().success).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expired or invalid session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(401); pm.expect(pm.response.json().success).to.equal(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Private logs unavailable",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/logs",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected access\", function () { pm.response.to.have.status(401); pm.expect(pm.response.json().success).to.equal(false); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

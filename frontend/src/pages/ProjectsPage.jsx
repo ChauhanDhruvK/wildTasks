@@ -1,3 +1,4 @@
+import { useAdmin } from '../context/AuthContext'
 import { useEffect, useRef, useState } from 'react'
 import { FolderOpen, Plus, SearchX } from 'lucide-react'
 import PageHeader from '../components/common/PageHeader'
@@ -21,6 +22,7 @@ const successMessages = {
 }
 
 export default function ProjectsPage() {
+  const admin = useAdmin()
   const list = useProjects()
   const { data, error, loading, query, change, refresh } = list
   const [dialog, setDialog] = useState(null)
@@ -48,7 +50,7 @@ export default function ProjectsPage() {
   return (
     <section className="projects-page">
       <PageHeader title="Projects" description="Manage project plans and timelines."
-        action={<Button onClick={() => open('create')}><Plus size={18} aria-hidden="true" />New Project</Button>} />
+        action={admin && <Button onClick={() => open('create')}><Plus size={18} aria-hidden="true" />New Project</Button>} />
 
       {notice && (
         <div ref={noticeRef} tabIndex={-1} className="scroll-mt-24 rounded-xl">
@@ -81,7 +83,7 @@ export default function ProjectsPage() {
             ) : (
               <EmptyState icon={FolderOpen} title="No projects yet"
                 description="Create your first project to start planning its timeline."
-                action={<Button variant="secondary" onClick={() => open('create')}>Create a project</Button>} />
+                action={admin && <Button variant="secondary" onClick={() => open('create')}>Create a project</Button>} />
             )}
             <footer className="project-footer">
               <span role="status">

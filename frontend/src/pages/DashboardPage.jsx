@@ -1,3 +1,4 @@
+import { useAdmin } from '../context/AuthContext'
 import { Link, useOutletContext } from 'react-router-dom'
 import { ArrowUpRight, CalendarDays, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { modules } from '../config/navigation'
@@ -101,26 +102,53 @@ function Analytics({ data }) {
   </>
 }
 
+function Personal({ data }) {
+  const { summary, tasks, projects } = data
+  const cards = [
+    ['My Projects', summary.totalProjects, '/projects'],
+    ['My Tasks', tasks.total, '/tasks'],
+    ['My Completed Tasks', tasks.completed, '/tasks'],
+    ['My Pending Tasks', tasks.pending, '/tasks'],
+    ['My Overdue Tasks', tasks.deadlines.overdue, '/tasks'],
+    ['My Upcoming Tasks', tasks.deadlines.upcoming, '/tasks'],
+    ['My Field Logs', summary.totalLogs, '/logs'],
+  ]
+  return <>
+    <section aria-label="My totals" className="dash-kpis">
+      {cards.map(([title, count, path]) => <Card key={title} as={Link} to={path} className="dash-kpi">
+        <ArrowUpRight size={18} aria-hidden="true" /><h2>{title}</h2><strong>{count}</strong>
+      </Card>)}
+      <Card className="dash-kpi"><h2>My task progress</h2><strong>{percent(tasks.averageCompletion)}</strong></Card>
+    </section>
+    <ProjectTable projects={projects} />
+    <div className="dash-pair">
+      <DeadlineList rows={tasks.overdue} overdue />
+      <DeadlineList rows={tasks.upcoming} />
+    </div>
+  </>
+}
+
 function DashboardOverview() {
+  const admin = useAdmin()
   const { health } = useOutletContext()
   const dashboard = useDashboard()
   const { global, data, loading, error, refresh } = dashboard
   return <div className="analytics">
     <div className="dash-row">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Dashboard overview</h2>
-        <p className="mt-1">Global totals{global && ' · Snapshot for ' + displayDate(global.asOfDate) + ' UTC'}</p>
+        <h2 className="text-3xl font-bold tracking-tight">{admin ? 'Dashboard overview' : 'My dashboard'}</h2>
+        <p className="mt-1">{admin ? 'Global totals' : 'My assignments and observations'}{global && ' · Snapshot for ' + displayDate(global.asOfDate) + ' UTC'}</p>
       </div>
       <div className="dash-row">
         {global && <p role="status">Last updated {global.generatedAt.slice(11, 19)} UTC</p>}
         <Button onClick={refresh} disabled={loading} aria-label="Refresh dashboard"><RefreshCw size={16} />Refresh</Button>
       </div>
     </div>
-    {global && <><Totals data={global} /><Filters dashboard={dashboard} /></>}
+    {global && admin && <><Totals data={global} /><Filters dashboard={dashboard} /></>}
     {loading && <LoadingState message={global ? 'Refreshing dashboard…' : 'Loading dashboard…'} />}
     {error && <Card><ErrorState title="Unable to load dashboard" message={error.message +
       (global ? ' Displayed figures may be stale. Last successful update shown above.' : '')} onRetry={refresh} /></Card>}
-    {data && <Analytics data={data} />}
+    {data && (admin ? <Analytics data={data} /> : <Personal data={data} />)}
     <ConnectionStatus health={health} />
   </div>
 }

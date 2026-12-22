@@ -1,3 +1,4 @@
+import { useAdmin } from '../context/AuthContext'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ListChecks, Plus, SearchX } from 'lucide-react'
@@ -39,6 +40,7 @@ function LookupNotice({ directory, label }) {
 }
 
 export default function TasksPage() {
+  const admin = useAdmin()
   const list = useTasks()
   const lookups = useTaskLookups()
   const { data, error, loading, query, change, refresh, filtered } = list
@@ -46,7 +48,7 @@ export default function TasksPage() {
   const [notice, setNotice] = useState(null)
   const noticeRef = useRef(null)
   const page = data?.pagination
-  const canCreate = !lookups.projects.loading && !lookups.projects.error && lookups.projects.records.size > 0
+  const canCreate = admin && !lookups.projects.loading && !lookups.projects.error && lookups.projects.records.size > 0
 
   useEffect(() => {
     if (notice && document.activeElement === document.body) noticeRef.current?.focus()
@@ -66,14 +68,14 @@ export default function TasksPage() {
 
   return (
     <section className="tasks-page">
-      <PageHeader title="Tasks" description="Manage field activities, assignments and progress."
-        action={<Button disabled={!canCreate} onClick={() => open('create')}><Plus size={18} aria-hidden="true" />New Task</Button>} />
+      <PageHeader title="Tasks" description={admin ? 'Manage field activities, assignments and progress.' : 'View your assigned tasks and update shared progress.'}
+        action={admin && <Button disabled={!canCreate} onClick={() => open('create')}><Plus size={18} aria-hidden="true" />New Task</Button>} />
       {notice && (
         <div ref={noticeRef} tabIndex={-1} className="scroll-mt-24 rounded-xl">
           <Notification tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.message}</Notification>
         </div>
       )}
-      <LookupNotice directory={lookups.projects} label="projects" />
+      {admin && <LookupNotice directory={lookups.projects} label="projects" />}
       <LookupNotice directory={lookups.users} label="users" />
       <Card className="task-panel">
         <TaskFilters list={list} lookups={lookups} onRefresh={() => { refresh(); lookups.refresh() }} />
@@ -97,7 +99,7 @@ export default function TasksPage() {
               <EmptyState icon={SearchX} title="No matching tasks"
                 description="Try another search or clear the filters." />
             ) : (
-              <EmptyState icon={ListChecks} title="No tasks yet" description="Add a task to plan the next field activity."
+              <EmptyState icon={ListChecks} title="No tasks yet" description={admin ? 'Add a task to plan the next field activity.' : 'No tasks assigned to you.'}
                 action={canCreate && <Button variant="secondary" onClick={() => open('create')}>Create a task</Button>} />
             )}
             <footer className="task-footer">

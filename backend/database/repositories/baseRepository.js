@@ -19,6 +19,7 @@ class BaseRepository {
     const fields = validateData(this.schema, data);
     const record = {};
     for (const [name, definition] of Object.entries(this.schema.fields)) {
+      if (definition.optional && fields[name] === undefined) continue;
       record[name] = fields[name] ?? (definition.type === 'array' ? [] : '');
     }
     record[this.schema.primaryKey] = id;

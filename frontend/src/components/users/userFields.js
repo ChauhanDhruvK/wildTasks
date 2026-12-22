@@ -29,5 +29,6 @@ export function userInput(values, original) {
     changes.type = type
     if (!userTypes.some(option => option.value === type)) errors.type = 'Choose User or Admin.'
   }
+  if (typeof values.isActive === 'boolean' && values.isActive !== original?.isActive) changes.isActive = values.isActive
   return { changes, errors }
 }

@@ -3,7 +3,7 @@
 - Implement only the phase the user requests. Preserve working behavior and avoid unrelated changes.
 - Use JavaScript throughout. Use ES modules in the React frontend with Vite and Tailwind CSS, and CommonJS in the Node.js and Express backend. Do not introduce TypeScript.
 - Follow layered architecture and the repository pattern. Route requests to controllers, keep business logic in services, and put persistence behind repositories.
-- Use Google Sheets API v4 for persistence. Keep all Sheets API operations and authentication inside `backend/database/`. Never expose Google credentials to the frontend or commit credential files.
+- Use Google Sheets API v4 for persistence. Keep all Sheets API operations and service account authentication inside `backend/database/`. Never expose Google credentials to the frontend or commit credential files.
 - Preserve the existing `projects`, `tasks`, `users`, and `log` entities, columns, and records. Do not introduce MongoDB or SQL databases.
 - Never run destructive tests against the live spreadsheet. Use isolated fixtures or test doubles for data changes.
 - Run relevant tests after each implementation phase. For Phase 1, run `npm test` in `backend/` and `npm run build` in `frontend/`.
@@ -13,7 +13,7 @@
 
 - Preserve original tab names, headers, spacing, column order, data and reference rows. Normalize header names with `trim()` in memory only. Report schema mismatches without automatically repairing the spreadsheet.
 - When reading records in a repository, ignore rows with empty or whitespace-only primary IDs. Preserve the frequency, status and role reference rows in `tasks` and `users`.
-- Keep Google-specific authentication, scopes and Sheets operations inside `backend/database/`. Use Viewer access and only the read-only Sheets scope in Phase 2.
+- Keep Sheets service account authentication, scopes and Sheets operations inside `backend/database/`. Use Viewer access and only the read-only Sheets scope in Phase 2.
 - Never expose credentials, private keys, tokens, credential paths, raw provider errors or record contents in logs or HTTP responses. Keep local settings and keys out of Git.
 - Never run destructive tests against the live spreadsheet. Automated tests must use mocks. Run `npm test --prefix backend` and `npm run build --prefix frontend` from the root. Use `npm run db:check --prefix backend` separately for read-only verification, and distinguish mock results from live results.
 
@@ -35,12 +35,12 @@
 - Filter by case-insensitive name and exact status before paging. Default to name ascending and use ascending UUID as the final tie-breaker. Return totals from the same scan.
 - Check project existence and related tasks before deletion. Fail closed if the lookup fails. Return `PROJECT_HAS_TASKS` with HTTP 409 if tasks exist. Never cascade. Coordinate the checks and writes with task operations through the Phase 6 relationship queue. External writers can still race them.
 - Return only requested project fields or the documented deletion result on success. Keep error responses and logs free of records, credentials and provider details. Never replay ambiguous writes.
-- Keep the unauthenticated API on loopback until authentication and authorization are implemented in Phase 14. Use the [manual guide](docs/project-api-testing.md) and a separate test spreadsheet for any authorized manual write checks. Never run the collection against the live database.
+- Keep the authenticated API on loopback. Use the [manual guide](docs/project-api-testing.md) and a separate test spreadsheet for any authorized manual write checks. Never run the collection against the live database.
 
 ## User API rules from Phase 5
 
 - Route `/api/users` through the existing validation middleware, user controller and injected `createUserService`. Use only the existing `userId`, `email`, `mobile` and `type` columns. Keep the project and user routers lazy and share the repository factory per application.
-- Accept only schema-defined types. Default to `user` on creation only. Both `admin` and `user` are metadata. Never use this field as authorization. Keep authentication and authorization reserved for Phase 14. Restrict the development API to localhost and keep contact information out of logs and errors.
+- Accept only schema-defined types. Default to `user` on creation only. Authorize using the active server-verified account only. Restrict the development API to localhost and keep contact information out of logs and errors.
 - Keep mobiles as strings with their plus signs and leading zeros. Trim and lowercase supplied emails. Compare stored email addresses the same way without rewriting unrelated cells. Reject duplicate addresses with `DUPLICATE_EMAIL`. Exclude the current user on updates. Send only validated supplied fields for a partial PUT.
 - Keep the normalized uniqueness check and repository write together in the process-wide email queue for creates and email changes. A rejection must release the queue. Never reacquire the repository's own queue. Other applications, external editors and separate processes can bypass this protection.
 - Use `tasks.findByField('userIds', id)` for exact membership before deleting a user. Block deletion on a failed read or an assignment. Preserve all tasks. Keep the lookup and deletion together in the Phase 6 relationship queue to coordinate with local assignments.
@@ -82,7 +82,7 @@
 
 ## User frontend rules from Phase 10
 
-- Keep `/users` in the existing shell. Use `services/userService.js` and the shared API client with no-store requests. Display only `userId`, `email`, `mobile` and `type` from the REST API. Never log contacts or search terms, persist records in browser storage or add client-side credentials. Type is metadata. Keep the unauthenticated app on loopback.
+- Keep `/users` in the existing shell. Use `services/userService.js` and the shared API client with no-store requests. Display only `userId`, `email`, `mobile` `type`, `isActive` and `lastLoginAt` from the REST API. Never log contacts or search terms, persist records in browser storage or add client-side credentials. Keep the app on loopback.
 - Preserve the shared `usePagedList`, `useRecordDialog` and response checks for Projects and Users. Keep search, type, sort, totals and paging server-driven. Cancel superseded reads. Retry reads only on request. Use UUID keys, fresh details before editing and explicit email-labelled delete confirmation with initial Cancel focus.
 - Match the backend email and mobile validators. Normalize email, keep mobile strings intact, use lowercase type values and default to `user` only when creating. Never submit a UUID in a body. Skip unchanged PUTs and send only changed fields. Retain drafts on duplicate email. Leave tasks untouched on an assignment conflict. Never replay a write. Keep uncertainty guidance visible after closing the dialog.
 - Verify both frontend modules, keyboard navigation, long emails and stacked mobile rows. Run both test suites and the frontend build. Use fictional contacts and isolated repositories in Cloud. Follow the [Windows guide](docs/user-frontend-testing.md) for manual tests on `wildTasks_TEST` only. Preserve the tracked readonly default. Begin Phase 11 only on a separate request.
@@ -108,8 +108,15 @@
 - Keep `/dashboard` and `GET /api/dashboard/summary` read-only and private to trusted local development. Use the shared API client and a lazy controller/service with one full scan per repository. Never cache snapshots in browser storage or expose raw observations, phone numbers or photo URLs.
 - Keep filters scoped to task analytics, project task progress and user assignment counts. Keep global totals and independent logs clearly labeled. Use one injectable UTC date, include held deadlines, exclude completed deadlines and preserve the day 1–7 window.
 - Distinguish completion rate from average task progress. Preserve zero and missing values, text chart equivalents and safe handling of missing links. Never present a failed read as zero activity. Do not infer history from row order.
-- Run both test suites and the production build. Use isolated repositories in Cloud and follow [the dashboard guide](docs/dashboard-testing.md) for local checks. Wait for separate approval before Phase 14.
+- Run both test suites and the production build. Use isolated repositories in Cloud and follow [the dashboard guide](docs/dashboard-testing.md) for local checks.
 
 ## Permanent dashboard design preservation
 
 Preserve the original wildTasks dashboard welcome banner, application aim, forest background artwork, logo and forest-green visual identity during future development unless the user explicitly requests their modification or removal. Integrate future functionality around these existing design elements.
+
+## Phase 14 — identity and access
+
+- Apply [the permission matrix](docs/authorization-matrix.md) to every new operation. Use authenticated server identity, scope before filtering or aggregation, and test direct API denial as well as the UI. Never trust browser roles or resource owners.
+- Keep official Google verification, single-use challenges, session rotation, expiry, revocation, origin and custom header checks, no-store and rate limits. Never add bypass flags. Inject test identities only in isolated fixtures. Never log or persist tokens in browser storage.
+- Preserve appended account and log metadata. No automatic migrations, self-registration, automatic promotion, ownership guessing or subject reassignment. Protect the last linked active admin and require explicit review for activation. See [migration](docs/phase-14-migration.md).
+- Preserve global administrator analytics, personal scope, shared task progress rules and the original forest welcome design. Keep development on trusted loopback. Wait for approval before Phase 15.

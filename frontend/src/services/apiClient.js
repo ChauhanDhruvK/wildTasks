@@ -11,6 +11,15 @@ export class ApiError extends Error {
 }
 
 const messages = {
+  LOGIN_LIMIT: 'Too many sign-in attempts. Wait a minute and try again.',
+  AUTH_REQUIRED: 'Sign in again.',
+  FORBIDDEN: 'You do not have permission for this action.',
+  IDENTITY_REJECTED: 'Sign-in could not be verified. Restart sign-in.',
+  ACCOUNT_DENIED: 'Sign-in unavailable for this account. Contact an administrator.',
+  AUTH_UNAVAILABLE: 'Authentication needs local configuration.',
+  LAST_ADMIN: 'Keep another active administrator who has signed in before making this change.',
+  IDENTITY_LOCKED: 'A linked Google email cannot be changed.',
+  USER_HAS_LOGS: 'This user owns field logs. Deactivate the account instead.',
   LOG_NOT_FOUND: 'This field log no longer exists. Refresh the field log list.',
   VALIDATION_ERROR: 'Check the highlighted fields.',
   TASK_NOT_FOUND: 'This task no longer exists. Refresh the task list.',
@@ -73,11 +82,19 @@ export function createApiClient({ baseUrl = apiUrl, timeout = 10000 } = {}) {
     try {
       controller.signal.throwIfAborted()
       const headers = { Accept: 'application/json' }
+      if (method !== 'GET') headers['X-WildTasks'] = '1'
       if (body !== undefined) headers['Content-Type'] = 'application/json'
       const response = await fetch(url, {
         method, headers, signal: controller.signal, body: JSON.stringify(body),
-        cache: 'no-store', redirect: 'error',
+        credentials: 'include', cache: 'no-store', redirect: 'error',
       })
+      if (response.status === 401 && !path.startsWith('auth/') && !controller.signal.aborted) {
+        window.dispatchEvent(new Event('wildtasks-expired'))
+      }
+      const remaining = Number(response.headers?.get('X-Session-Remaining'))
+      if (response.ok && remaining > 0 && !controller.signal.aborted) {
+        window.dispatchEvent(new CustomEvent('wildtasks-lifetime', { detail: remaining }))
+      }
       const text = await response.text()
       controller.signal.throwIfAborted()
       let payload

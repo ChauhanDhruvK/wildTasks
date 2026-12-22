@@ -1,9 +1,11 @@
 const { Router } = require('express');
 const { health, databaseHealth } = require('../controllers/healthController');
 
-const router = Router();
+module.exports = function healthRoutes(auth) {
+  const router = Router();
 
-router.get('/', health);
-router.get('/database', databaseHealth);
+  router.get('/', health);
+  router.get('/database', auth.middleware, auth.requireAuth, databaseHealth);
 
-module.exports = router;
+  return router;
+};

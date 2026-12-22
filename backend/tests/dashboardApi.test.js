@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { createApp } = require('../app');
+const { createApp } = require('./adminApp');
 const { DatabaseError } = require('../database/errors');
 const { repositories, clock } = require('./dashboardFixture');
 const { offline, all, first, admin } = require('./taskFixture');

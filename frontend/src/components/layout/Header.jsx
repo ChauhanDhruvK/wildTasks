@@ -1,5 +1,6 @@
-import { Menu, PanelLeftClose, PanelLeftOpen, UserRound } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { environment } from '../../config/env'
+import ProfileMenu from './ProfileMenu'
 import Breadcrumbs from './Breadcrumbs'
 import ConnectionStatus from '../common/ConnectionStatus'
 
@@ -22,9 +23,7 @@ export default function Header({ title, health, collapsed, onCollapse, drawerOpe
         <ConnectionStatus health={health} compact />
         <span className="environment">{environment}</span>
         <span className="divider" aria-hidden="true" />
-        <span className="avatar" role="img" aria-label="Profile placeholder">
-          <UserRound size={21} aria-hidden="true" />
-        </span>
+        <ProfileMenu />
       </div>
     </header>
   )

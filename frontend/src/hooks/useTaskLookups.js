@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext'
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { getAllProjects } from '../services/projectService'
 import { getAllUsers } from '../services/userService'
@@ -25,10 +26,11 @@ async function readAll(load, key, signal) {
   return records
 }
 
-function useDirectory(load, key) {
+function useDirectory(load, key, self) {
   const [revision, retry] = useReducer(value => value + 1, 0)
   const [result, setResult] = useState({ records: new Map() })
   useEffect(() => {
+    if (self) return
     const controller = new AbortController()
     const { signal } = controller
     queueMicrotask(async () => {
@@ -42,14 +44,16 @@ function useDirectory(load, key) {
       }
     })
     return () => controller.abort()
-  }, [load, key, revision])
+  }, [load, key, revision, self])
+  if (self) return { records: new Map([[self.userId, self]]), loading: false, error: false, retry() {} }
   const loading = result.revision !== revision
   return { records: result.records, loading, error: !loading && Boolean(result.error), retry }
 }
 
 export default function useTaskLookups() {
+  const { user } = useAuth()
   const projects = useDirectory(getAllProjects, 'projectId')
-  const users = useDirectory(getAllUsers, 'userId')
+  const users = useDirectory(getAllUsers, 'userId', user.type === 'user' ? user : null)
   function refresh() {
     projects.retry()
     users.retry()

@@ -7,10 +7,10 @@ const headers = {
     'taskId', 'taskName', 'desc', 'taskType', 'startDate', 'endDate',
     'taskFreq ', 'taskStatus', 'projectId', 'userIds', 'taskCompletedPercentage',
   ],
-  users: ['userId', 'email', 'mobile', 'type'],
+  users: ['userId', 'email', 'mobile', 'type', 'googleSub', 'isActive', 'lastLoginAt'],
   log: [
     'id', 'div', 'range', 'round ', 'beat', 'village', 'surveyno',
-    'logType', 'logSubType', 'desc', 'lat', 'long', 'photo',
+    'logType', 'logSubType', 'desc', 'lat', 'long', 'photo', 'createdBy', 'createdAt', 'updatedAt',
   ],
 };
 

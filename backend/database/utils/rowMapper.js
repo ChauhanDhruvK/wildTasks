@@ -1,3 +1,4 @@
+const { z } = require('zod');
 const { DatabaseError } = require('../errors');
 
 function normalizeHeaders(headers) {
@@ -79,6 +80,9 @@ function convertValue(field, definition, value, stored) {
     if (typeof value !== 'boolean') invalid(field);
     return value;
   }
+  if (definition.format === 'uuid' && !z.uuid().safeParse(value).success) invalid(field);
+  if (definition.format === 'instant' && !z.iso.datetime().safeParse(value).success) invalid(field);
+  if (definition.format === 'subject' && (typeof value !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(value))) invalid(field);
   if (stored && Number.isFinite(value)) value = String(value);
   if (typeof value !== 'string') invalid(field);
   if (definition.format === 'url' && (!URL.canParse(value) || !/^https?:\/\//i.test(value))) invalid(field);
@@ -108,6 +112,7 @@ function rowToObject(schema, headers, row) {
   const record = {};
   for (const [index, field] of names.entries()) {
     if (!Object.hasOwn(schema.fields, field)) throw new DatabaseError('SCHEMA_MISMATCH');
+    if (schema.fields[field].optional && (row[index] ?? '') === '') continue;
     record[field] = field === schema.primaryKey
       ? primaryId(id)
       : convertValue(field, schema.fields[field], row[index] ?? '', true);
