@@ -1,6 +1,5 @@
-import { Preview } from '../../src/components/Preview';
+import { AuthForm } from '../../src/features/auth/AuthForm';
 
 export default function Login() {
-  return <Preview icon="login" title="Login preview"
-    description="Sign-in is not available in this preview. No account information is collected." />;
+  return <AuthForm mode="login" />;
 }

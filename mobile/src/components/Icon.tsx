@@ -2,11 +2,14 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 
 const icons = {
   calendar: { ios: 'calendar', android: 'calendar_today' },
-  login: { ios: 'person.badge.key', android: 'login' },
+  login: { ios: 'rectangle.portrait.and.arrow.right', android: 'login' },
   dashboard: { ios: 'square.grid.2x2', android: 'dashboard' },
   profile: { ios: 'person', android: 'person' },
   missing: { ios: 'questionmark.circle', android: 'help' },
-  next: { ios: 'chevron.right', android: 'chevron_right' },
+  register: { ios: 'person.badge.plus', android: 'person_add' },
+  show: { ios: 'eye', android: 'visibility' },
+  hide: { ios: 'eye.slash', android: 'visibility_off' },
+  check: { ios: 'checkmark', android: 'check' },
   back: { ios: 'arrow.left', android: 'arrow_back' },
 } satisfies Record<string, SymbolViewProps['name']>;
 

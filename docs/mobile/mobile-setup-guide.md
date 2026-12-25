@@ -1,10 +1,10 @@
-# Mobile Phase 02 · Windows setup
+# Mobile Phase 02.1 · Windows setup
 
-This preview runs independently. Keep existing backend and frontend settings untouched. No spreadsheet, OAuth client, account activation or server startup is needed.
+This preview runs independently. Use fictional details only. Login and Registration validate locally and never open a session. Keep existing backend and frontend settings untouched. No spreadsheet, OAuth client, account activation or server startup is needed.
 
 ## 1. Check the checkout
 
-After the approved mobile foundation has reached main, open PowerShell in VS Code. If using an already prepared local checkout, skip the pull.
+Open PowerShell in VS Code. If using an already prepared local checkout, skip the pull.
 
 ```powershell
 Set-Location C:\Users\admin\wildTasks

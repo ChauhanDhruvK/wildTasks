@@ -25,7 +25,7 @@
       }
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       "expo-font",
       ["expo-splash-screen", {
         "image": "./assets/adaptive.png",
