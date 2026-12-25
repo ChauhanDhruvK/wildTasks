@@ -1,7 +1,8 @@
 # wildTasks development instructions
 
 - Implement only the phase the user requests. Preserve working behavior and avoid unrelated changes.
-- Use JavaScript throughout. Use ES modules in the React frontend with Vite and Tailwind CSS, and CommonJS in the Node.js and Express backend. Do not introduce TypeScript.
+- Keep the React web frontend in JavaScript with ES modules, Vite and Tailwind CSS, and the Node.js and Express backend in JavaScript with CommonJS.
+- Only inside `mobile/`, use strict TypeScript, React Native, Expo and Expo Router with an independent package and lockfile. Future approved offline work may use encrypted device-local SQLite there only. Keep Sheets access on the backend and do not change server persistence.
 - Follow layered architecture and the repository pattern. Route requests to controllers, keep business logic in services, and put persistence behind repositories.
 - Use Google Sheets API v4 for persistence. Keep all Sheets API operations and service account authentication inside `backend/database/`. Never expose Google credentials to the frontend or commit credential files.
 - Preserve the existing `projects`, `tasks`, `users`, and `log` entities, columns, and records. Do not introduce MongoDB or SQL databases.

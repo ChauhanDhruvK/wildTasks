@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "wildTasks",
+    "slug": "wildtasks",
+    "scheme": "wildtasks",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.chauhandhruvk.wildtasks",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.chauhandhruvk.wildtasks",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive.png",
+        "backgroundColor": "#e6f2e9"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-splash-screen", {
+        "image": "./assets/adaptive.png",
+        "imageWidth": 160,
+        "resizeMode": "contain",
+        "backgroundColor": "#e6f2e9"
+      }]
+    ]
+  }
+}
