@@ -1,0 +1,3000 @@
+openapi: 3.1.0
+info:
+  title: wildTasks browser API and public mobile probe
+  version: 1.0.0
+  description: Inventory snapshot. No native identity, refresh, idempotency or change
+    feed. Staging and production URLs are examples only.
+servers:
+- url: http://127.0.0.1:5000/api
+- url: https://staging.example.org/api
+- url: https://api.example.org/api
+paths:
+  /health:
+    get:
+      summary: Backend liveness
+      description: Public. See api-contracts.md for cross-field rules and offline
+        limits.
+      security: []
+      parameters: []
+      responses:
+        '200':
+          description: Backend liveness
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                additionalProperties: false
+                required:
+                - success
+                - message
+              example:
+                success: true
+                message: wildTasks backend is running
+  /health/database:
+    get:
+      summary: Check connectivity and schema
+      description: Active account. See api-contracts.md for cross-field rules and
+        offline limits.
+      security:
+      - webSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Check connectivity and schema
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Database'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          description: Schema, connectivity or authentication unavailable
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/Error'
+                - type: object
+                  properties:
+                    success:
+                      const: false
+                    message:
+                      type: string
+                    data:
+                      $ref: '#/components/schemas/Database'
+                  additionalProperties: false
+                  required:
+                  - success
+                  - message
+                  - data
+  /auth/challenge:
+    post:
+      summary: Start an anonymous browser session
+      description: Public. See api-contracts.md for cross-field rules and offline
+        limits.
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Start an anonymous browser session
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Challenge'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /auth/google:
+    post:
+      summary: Exchange credential using challenge cookie
+      description: Challenge session. See api-contracts.md for cross-field rules and
+        offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Exchange credential using challenge cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Profile'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleCredential'
+            example:
+              credential: fictional-invalid-example
+  /auth/logout:
+    post:
+      summary: Destroy current browser session if present
+      description: Public. See api-contracts.md for cross-field rules and offline
+        limits.
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Destroy current browser session if present
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                additionalProperties: false
+                required:
+                - success
+                - message
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /auth/me:
+    get:
+      summary: Current profile
+      description: Active account. See api-contracts.md for cross-field rules and
+        offline limits.
+      security:
+      - webSession: []
+      parameters: []
+      responses:
+        '200':
+          description: Current profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Profile'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /dashboard/summary:
+    get:
+      summary: Compute scoped analytics
+      description: Admin global or member personal scope. See api-contracts.md for
+        cross-field rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: taskStatus
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          description: Compute scoped analytics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Dashboard'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /projects:
+    get:
+      summary: List projects
+      description: Admin or linked via assignment. See api-contracts.md for cross-field
+        rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Status'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - projectName
+          - status
+          - startDate
+          - endDate
+          default: projectName
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      responses:
+        '200':
+          description: List projects
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectPage'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Projects retrieved successfully
+                data:
+                  items: []
+                  pagination:
+                    page: 1
+                    limit: 10
+                    totalItems: 0
+                    totalPages: 0
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    post:
+      summary: Create project
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '201':
+          description: Create project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Project'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+            example:
+              projectName: Demo
+              startDate: '2028-02-01'
+              endDate: '2028-02-02'
+  /projects/{id}:
+    get:
+      summary: Read project
+      description: Admin or linked via assignment. See api-contracts.md for cross-field
+        rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Read project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Project'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    put:
+      summary: Partially update project
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Partially update project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Project'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdate'
+            example:
+              status: Hold
+    delete:
+      summary: Delete project
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Delete project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Deletion'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /tasks:
+    get:
+      summary: List tasks
+      description: Admin or assigned member. See api-contracts.md for cross-field
+        rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: taskStatus
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Status'
+      - name: taskFreq
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Frequency'
+      - name: taskType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minPercentage
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100
+      - name: maxPercentage
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - taskName
+          - startDate
+          - endDate
+          - taskType
+          - taskFreq
+          - taskStatus
+          - taskCompletedPercentage
+          default: taskName
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      responses:
+        '200':
+          description: List tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/TaskPage'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Tasks retrieved successfully
+                data:
+                  items: []
+                  pagination:
+                    page: 1
+                    limit: 10
+                    totalItems: 0
+                    totalPages: 0
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    post:
+      summary: Create task
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '201':
+          description: Create task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Task'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+            example:
+              taskName: Demo
+              taskType: Review
+              taskFreq: Daily
+              projectId: 10000000-0000-4000-8000-000000000001
+              startDate: '2028-02-01'
+              endDate: '2028-02-02'
+  /tasks/{id}:
+    get:
+      summary: Read task
+      description: Admin or assigned member. See api-contracts.md for cross-field
+        rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Read task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Task'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    put:
+      summary: Partially update task
+      description: Admin or assigned member for status and percentage only. See api-contracts.md
+        for cross-field rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Partially update task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Task'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+            example:
+              taskCompletedPercentage: 25
+    delete:
+      summary: Delete task
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Delete task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Deletion'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /users:
+    get:
+      summary: List users
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - user
+          - admin
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - email
+          - mobile
+          - type
+          default: email
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      responses:
+        '200':
+          description: List users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserPage'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Users retrieved successfully
+                data:
+                  items: []
+                  pagination:
+                    page: 1
+                    limit: 10
+                    totalItems: 0
+                    totalPages: 0
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    post:
+      summary: Create user
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '201':
+          description: Create user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/User'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+            example:
+              email: demo@example.org
+              mobile: '+12025550123'
+  /users/{id}:
+    get:
+      summary: Read user
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Read user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/User'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    put:
+      summary: Partially update user
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Partially update user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/User'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+            example:
+              isActive: false
+    delete:
+      summary: Delete user
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Delete user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Deletion'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /logs:
+    get:
+      summary: List logs
+      description: Admin or owner. See api-contracts.md for cross-field rules and
+        offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: div
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 150
+      - name: range
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 150
+      - name: round
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 150
+      - name: beat
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 150
+      - name: village
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 150
+      - name: surveyno
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 100
+      - name: logType
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: logSubType
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 100
+      - name: hasPhoto
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: hasLocation
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - logType
+          - div
+          - range
+          - round
+          - beat
+          - village
+          - surveyno
+          - logSubType
+          - lat
+          - long
+          default: logType
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      responses:
+        '200':
+          description: List logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/LogPage'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Logs retrieved successfully
+                data:
+                  items: []
+                  pagination:
+                    page: 1
+                    limit: 10
+                    totalItems: 0
+                    totalPages: 0
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    post:
+      summary: Create log
+      description: Active account, server sets ownership. See api-contracts.md for
+        cross-field rules and offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '201':
+          description: Create log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Log'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogCreate'
+            example:
+              div: D
+              range: R
+              round: T
+              beat: B
+              logType: Demo
+              desc: Synthetic
+  /logs/{id}:
+    get:
+      summary: Read log
+      description: Admin or owner. See api-contracts.md for cross-field rules and
+        offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Read log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Log'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    put:
+      summary: Partially update log
+      description: Admin or owner. See api-contracts.md for cross-field rules and
+        offline limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Partially update log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Log'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogUpdate'
+            example:
+              lat: ''
+              long: ''
+    delete:
+      summary: Delete log
+      description: Admin only. See api-contracts.md for cross-field rules and offline
+        limits.
+      security:
+      - webSession: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      - name: X-WildTasks
+        in: header
+        required: true
+        schema:
+          const: '1'
+      responses:
+        '200':
+          description: Delete log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Deletion'
+                additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+components:
+  securitySchemes:
+    webSession:
+      type: apiKey
+      in: cookie
+      name: wildtasks.sid
+  schemas:
+    Status:
+      type: string
+      enum:
+      - Yet to start
+      - In progress
+      - Hold
+      - Completed
+    Frequency:
+      type: string
+      enum:
+      - Daily
+      - Weekly
+      - Monthly
+      - Yearly
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+      required:
+      - page
+      - limit
+      - totalItems
+      - totalPages
+    Error:
+      type: object
+      properties:
+        success:
+          const: false
+        message:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            additionalProperties: false
+            required:
+            - field
+            - message
+      additionalProperties: false
+      required:
+      - success
+      - message
+    Deletion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          const: true
+      additionalProperties: false
+      required:
+      - id
+      - deleted
+    Database:
+      type: object
+      properties:
+        provider:
+          const: google-sheets
+        connected:
+          type: boolean
+        schemaValid:
+          type: boolean
+        sheets:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              schemaValid:
+                type: boolean
+            additionalProperties: false
+            required:
+            - name
+            - schemaValid
+      additionalProperties: false
+      required:
+      - provider
+      - connected
+      - schemaValid
+      - sheets
+    Profile:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        mobile:
+          type: string
+        type:
+          type: string
+          enum:
+          - user
+          - admin
+      additionalProperties: false
+      required:
+      - userId
+      - email
+      - mobile
+      - type
+    GoogleCredential:
+      type: object
+      properties:
+        credential:
+          type: string
+          minLength: 1
+          maxLength: 10000
+      additionalProperties: false
+      required:
+      - credential
+    Challenge:
+      type: object
+      properties:
+        nonce:
+          type: string
+      additionalProperties: false
+      required:
+      - nonce
+    Dashboard:
+      type: object
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        asOfDate:
+          type: string
+          format: date
+        summary:
+          type: object
+          properties:
+            totalProjects:
+              type: integer
+              minimum: 0
+            totalUsers:
+              type: integer
+              minimum: 0
+            totalTasks:
+              type: integer
+              minimum: 0
+            totalLogs:
+              type: integer
+              minimum: 0
+          additionalProperties: false
+          required:
+          - totalProjects
+          - totalUsers
+          - totalTasks
+          - totalLogs
+        projects:
+          type: object
+          properties:
+            completed:
+              type: integer
+              minimum: 0
+            active:
+              type: integer
+              minimum: 0
+            withTasks:
+              type: integer
+              minimum: 0
+            withoutTasks:
+              type: integer
+              minimum: 0
+            statuses:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            completionRate:
+              type:
+              - number
+              - 'null'
+              minimum: 0
+              maximum: 100
+            progress:
+              type: array
+              items:
+                type: object
+                properties:
+                  projectId:
+                    type: string
+                    format: uuid
+                  projectName:
+                    type: string
+                    minLength: 1
+                    maxLength: 150
+                  status:
+                    $ref: '#/components/schemas/Status'
+                  startDate:
+                    type: string
+                    format: date
+                  endDate:
+                    type: string
+                    format: date
+                  total:
+                    type: integer
+                    minimum: 0
+                  completed:
+                    type: integer
+                    minimum: 0
+                  pending:
+                    type: integer
+                    minimum: 0
+                  averageCompletion:
+                    type:
+                    - number
+                    - 'null'
+                    minimum: 0
+                    maximum: 100
+                additionalProperties: false
+                required:
+                - projectId
+                - projectName
+                - status
+                - startDate
+                - endDate
+                - total
+                - completed
+                - pending
+                - averageCompletion
+          additionalProperties: false
+          required:
+          - completed
+          - active
+          - withTasks
+          - withoutTasks
+          - statuses
+          - completionRate
+          - progress
+        tasks:
+          type: object
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            pending:
+              type: integer
+              minimum: 0
+            assigned:
+              type: integer
+              minimum: 0
+            unassigned:
+              type: integer
+              minimum: 0
+            completionRate:
+              type:
+              - number
+              - 'null'
+              minimum: 0
+              maximum: 100
+            averageCompletion:
+              type:
+              - number
+              - 'null'
+              minimum: 0
+              maximum: 100
+            statuses:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            frequencies:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            types:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            deadlines:
+              type: object
+              properties:
+                overdue:
+                  type: integer
+                  minimum: 0
+                today:
+                  type: integer
+                  minimum: 0
+                upcoming:
+                  type: integer
+                  minimum: 0
+                later:
+                  type: integer
+                  minimum: 0
+              additionalProperties: false
+              required:
+              - overdue
+              - today
+              - upcoming
+              - later
+            overdue:
+              type: array
+              items:
+                type: object
+                properties:
+                  taskName:
+                    type: string
+                  projectName:
+                    type:
+                    - string
+                    - 'null'
+                  endDate:
+                    type: string
+                    format: date
+                  days:
+                    type: integer
+                    minimum: 0
+                  taskStatus:
+                    $ref: '#/components/schemas/Status'
+                  progress:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - taskName
+                - projectName
+                - endDate
+                - days
+                - taskStatus
+                - progress
+            upcoming:
+              type: array
+              items:
+                type: object
+                properties:
+                  taskName:
+                    type: string
+                  projectName:
+                    type:
+                    - string
+                    - 'null'
+                  endDate:
+                    type: string
+                    format: date
+                  days:
+                    type: integer
+                    minimum: 0
+                  taskStatus:
+                    $ref: '#/components/schemas/Status'
+                  progress:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - taskName
+                - projectName
+                - endDate
+                - days
+                - taskStatus
+                - progress
+          additionalProperties: false
+          required:
+          - total
+          - completed
+          - pending
+          - assigned
+          - unassigned
+          - completionRate
+          - averageCompletion
+          - statuses
+          - frequencies
+          - types
+          - deadlines
+          - overdue
+          - upcoming
+        users:
+          type: object
+          properties:
+            admins:
+              type: integer
+              minimum: 0
+            regular:
+              type: integer
+              minimum: 0
+            withTasks:
+              type: integer
+              minimum: 0
+            withoutTasks:
+              type: integer
+              minimum: 0
+            workload:
+              type: array
+              items:
+                type: object
+                properties:
+                  userId:
+                    type: string
+                    format: uuid
+                  email:
+                    type: string
+                  type:
+                    type: string
+                    enum:
+                    - admin
+                    - user
+                  total:
+                    type: integer
+                    minimum: 0
+                  completed:
+                    type: integer
+                    minimum: 0
+                  pending:
+                    type: integer
+                    minimum: 0
+                  overdue:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - userId
+                - email
+                - type
+                - total
+                - completed
+                - pending
+                - overdue
+          additionalProperties: false
+          required:
+          - admins
+          - regular
+          - withTasks
+          - withoutTasks
+          - workload
+        fieldLogs:
+          type: object
+          properties:
+            withLocation:
+              type: integer
+              minimum: 0
+            withoutLocation:
+              type: integer
+              minimum: 0
+            withPhoto:
+              type: integer
+              minimum: 0
+            withoutPhoto:
+              type: integer
+              minimum: 0
+            divisions:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            ranges:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            types:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+            subtypes:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+                required:
+                - label
+                - count
+          additionalProperties: false
+          required:
+          - withLocation
+          - withoutLocation
+          - withPhoto
+          - withoutPhoto
+          - divisions
+          - ranges
+          - types
+          - subtypes
+      additionalProperties: false
+      required:
+      - generatedAt
+      - asOfDate
+      - summary
+      - projects
+      - tasks
+      - users
+      - fieldLogs
+    Project:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/Status'
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+      additionalProperties: false
+      required:
+      - projectId
+      - projectName
+      - status
+      - startDate
+      - endDate
+    ProjectCreate:
+      type: object
+      properties:
+        projectName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/Status'
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+      additionalProperties: false
+      required:
+      - projectName
+      - startDate
+      - endDate
+    ProjectUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        projectName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/Status'
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+    ProjectPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      additionalProperties: false
+      required:
+      - items
+      - pagination
+    Task:
+      type: object
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        taskName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        desc:
+          type: string
+          minLength: 0
+          maxLength: 2000
+        taskType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        taskFreq:
+          $ref: '#/components/schemas/Frequency'
+        taskStatus:
+          $ref: '#/components/schemas/Status'
+        projectId:
+          type: string
+          format: uuid
+        userIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
+          maxItems: 100
+        taskCompletedPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+      additionalProperties: false
+      required:
+      - taskId
+      - taskName
+      - desc
+      - taskType
+      - startDate
+      - endDate
+      - taskFreq
+      - taskStatus
+      - projectId
+      - userIds
+      - taskCompletedPercentage
+    TaskCreate:
+      type: object
+      properties:
+        taskName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        desc:
+          type: string
+          minLength: 0
+          maxLength: 2000
+        taskType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        taskFreq:
+          $ref: '#/components/schemas/Frequency'
+        taskStatus:
+          $ref: '#/components/schemas/Status'
+        projectId:
+          type: string
+          format: uuid
+        userIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
+          maxItems: 100
+        taskCompletedPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+      additionalProperties: false
+      required:
+      - taskName
+      - taskType
+      - startDate
+      - endDate
+      - taskFreq
+      - projectId
+    TaskUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        taskName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        desc:
+          type: string
+          minLength: 0
+          maxLength: 2000
+        taskType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        taskFreq:
+          $ref: '#/components/schemas/Frequency'
+        taskStatus:
+          $ref: '#/components/schemas/Status'
+        projectId:
+          type: string
+          format: uuid
+        userIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
+          maxItems: 100
+        taskCompletedPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+    TaskPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      additionalProperties: false
+      required:
+      - items
+      - pagination
+    User:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          format: email
+        mobile:
+          type: string
+          pattern: ^(?:[6-9]\d{9}|\+\d{8,15})$
+        type:
+          type: string
+          enum:
+          - user
+          - admin
+        isActive:
+          type: boolean
+        lastLoginAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - userId
+      - email
+      - mobile
+      - type
+    UserCreate:
+      type: object
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          format: email
+        mobile:
+          type: string
+          pattern: ^(?:[6-9]\d{9}|\+\d{8,15})$
+        type:
+          type: string
+          enum:
+          - user
+          - admin
+        isActive:
+          type: boolean
+      additionalProperties: false
+      required:
+      - email
+      - mobile
+    UserUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          format: email
+        mobile:
+          type: string
+          pattern: ^(?:[6-9]\d{9}|\+\d{8,15})$
+        type:
+          type: string
+          enum:
+          - user
+          - admin
+        isActive:
+          type: boolean
+    UserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      additionalProperties: false
+      required:
+      - items
+      - pagination
+    Log:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        div:
+          type: string
+          minLength: 1
+          maxLength: 150
+        range:
+          type: string
+          minLength: 1
+          maxLength: 150
+        round:
+          type: string
+          minLength: 1
+          maxLength: 150
+        beat:
+          type: string
+          minLength: 1
+          maxLength: 150
+        village:
+          type: string
+          minLength: 0
+          maxLength: 150
+        surveyno:
+          type: string
+          minLength: 0
+          maxLength: 100
+        logType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        logSubType:
+          type: string
+          minLength: 0
+          maxLength: 100
+        desc:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        lat:
+          oneOf:
+          - type: number
+            minimum: -90
+            maximum: 90
+          - const: ''
+        long:
+          oneOf:
+          - type: number
+            minimum: -180
+            maximum: 180
+          - const: ''
+        photo:
+          type: string
+          minLength: 0
+          maxLength: 2048
+          description: Empty or HTTP(S) URL without credentials
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - div
+      - range
+      - round
+      - beat
+      - village
+      - surveyno
+      - logType
+      - logSubType
+      - desc
+      - lat
+      - long
+      - photo
+      oneOf:
+      - not:
+          anyOf:
+          - required:
+            - lat
+          - required:
+            - long
+      - required:
+        - lat
+        - long
+        properties:
+          lat:
+            type: number
+          long:
+            type: number
+      - required:
+        - lat
+        - long
+        properties:
+          lat:
+            type: string
+          long:
+            type: string
+    LogCreate:
+      type: object
+      properties:
+        div:
+          type: string
+          minLength: 1
+          maxLength: 150
+        range:
+          type: string
+          minLength: 1
+          maxLength: 150
+        round:
+          type: string
+          minLength: 1
+          maxLength: 150
+        beat:
+          type: string
+          minLength: 1
+          maxLength: 150
+        village:
+          type: string
+          minLength: 0
+          maxLength: 150
+        surveyno:
+          type: string
+          minLength: 0
+          maxLength: 100
+        logType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        logSubType:
+          type: string
+          minLength: 0
+          maxLength: 100
+        desc:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        lat:
+          oneOf:
+          - type: number
+            minimum: -90
+            maximum: 90
+          - const: ''
+        long:
+          oneOf:
+          - type: number
+            minimum: -180
+            maximum: 180
+          - const: ''
+        photo:
+          type: string
+          minLength: 0
+          maxLength: 2048
+          description: Empty or HTTP(S) URL without credentials
+      additionalProperties: false
+      required:
+      - div
+      - range
+      - round
+      - beat
+      - logType
+      - desc
+      oneOf:
+      - not:
+          anyOf:
+          - required:
+            - lat
+          - required:
+            - long
+      - required:
+        - lat
+        - long
+        properties:
+          lat:
+            type: number
+          long:
+            type: number
+      - required:
+        - lat
+        - long
+        properties:
+          lat:
+            type: string
+          long:
+            type: string
+    LogUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        div:
+          type: string
+          minLength: 1
+          maxLength: 150
+        range:
+          type: string
+          minLength: 1
+          maxLength: 150
+        round:
+          type: string
+          minLength: 1
+          maxLength: 150
+        beat:
+          type: string
+          minLength: 1
+          maxLength: 150
+        village:
+          type: string
+          minLength: 0
+          maxLength: 150
+        surveyno:
+          type: string
+          minLength: 0
+          maxLength: 100
+        logType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        logSubType:
+          type: string
+          minLength: 0
+          maxLength: 100
+        desc:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        lat:
+          oneOf:
+          - type: number
+            minimum: -90
+            maximum: 90
+          - const: ''
+        long:
+          oneOf:
+          - type: number
+            minimum: -180
+            maximum: 180
+          - const: ''
+        photo:
+          type: string
+          minLength: 0
+          maxLength: 2048
+          description: Empty or HTTP(S) URL without credentials
+      oneOf:
+      - not:
+          anyOf:
+          - required:
+            - lat
+          - required:
+            - long
+      - required:
+        - lat
+        - long
+        properties:
+          lat:
+            type: number
+          long:
+            type: number
+      - required:
+        - lat
+        - long
+        properties:
+          lat:
+            type: string
+          long:
+            type: string
+    LogPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Log'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+      additionalProperties: false
+      required:
+      - items
+      - pagination
+  responses:
+    '400':
+      description: Malformed input or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Malformed input or validation failure
+    '401':
+      description: Session or identity rejected
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Session or identity rejected
+    '403':
+      description: Forbidden, denied account or read-only storage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Forbidden, denied account or read-only storage
+    '404':
+      description: Missing or outside scope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Missing or outside scope
+    '409':
+      description: Conflict with current state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Conflict with current state
+    '413':
+      description: JSON exceeds 100 KiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: JSON exceeds 100 KiB
+    '429':
+      description: Login rate limit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Login rate limit
+    '500':
+      description: Internal, integrity or uncertain write error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Internal, integrity or uncertain write error
+    '503':
+      description: Authentication or database unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Authentication or database unavailable

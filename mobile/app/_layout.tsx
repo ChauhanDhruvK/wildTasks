@@ -1,3 +1,4 @@
+import { ConnectionProvider } from '../src/components/ConnectionStatus';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router';
@@ -19,9 +20,9 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <>
+    <ConnectionProvider>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.surface } }} />
-    </>
+    </ConnectionProvider>
   );
 }

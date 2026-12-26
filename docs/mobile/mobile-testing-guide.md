@@ -1,4 +1,4 @@
-# Mobile Phase 02.1 · Verification guide
+# Mobile Phase 03 · Verification guide
 
 Follow [Windows setup](mobile-setup-guide.md) first. Use only a trusted network. No business data, test Google accounts or spreadsheet changes are involved.
 
@@ -20,7 +20,7 @@ npm run export
 Get-Content .\dist\metadata.json
 ```
 
-- Expect three test suites and 32 cases on each platform preset. The same tests run twice. They exercise the Expo Router app tree, the welcome heading, day and aim, public forms, protected redirects, local-only submissions and password controls, return navigation, unknown routes and valid/invalid public environment settings.
+- Expect four test suites and 59 cases on each platform preset. The same tests run twice. They exercise the Expo Router app tree, the welcome heading, day and aim, public forms, protected redirects, local-only submissions and password controls, return navigation, unknown routes and valid/invalid public environment settings, mocked API behavior, error handling, cancellation, retries and connection status.
 - Expect zero TypeScript and ESLint errors. Doctor needs network access. Diagnose connectivity before treating a metadata failure as a version conflict.
 - Export must include Android and iOS entries in metadata and the corresponding Hermes bundles. A Metro export does not compile, sign or install an APK, AAB or IPA.
 - Review `npm audit` and `npm audit --omit=dev` separately. They return a nonzero code while advisories remain. Check dependency paths and SDK compatibility before upgrades. Avoid forced audit fixes. See [known findings](phase-02-report.md).
@@ -36,7 +36,7 @@ npm run build --prefix frontend
 git status -sb
 ```
 
-Expect 538 backend and 296 frontend tests for the reviewed baseline. No live database scripts are required.
+Expect 552 backend and 296 frontend tests for the reviewed baseline. No live database scripts are required.
 
 ## Runtime checklist — pending devices
 
@@ -50,3 +50,5 @@ Expect 538 backend and 296 frontend tests for the reviewed baseline. No live dat
 8. Test a narrow phone, a tablet, landscape, dark mode and large system text. Check artwork alignment, safe areas, wrapping, scroll reachability and contrast. With TalkBack and VoiceOver confirm labels, reading order, link activation and Back.
 9. No GPS, camera or push permission dialog should appear. The system camera used to scan a QR code is separate. Local networking may be requested by Expo Go. Verify no business endpoint calls. Retest after closing and relaunching.
 10. Record device model, OS, Expo client and SDK versions, outcome and sanitized evidence for each step. Close Metro with Ctrl+C. Do not report native acceptance based on Jest, Doctor or export alone.
+
+Use [connectivity instructions](mobile-api-integration-guide.md) for the private listener, missing settings, stop/retry and recovery tests. Tests clear Expo public overrides in Jest only. If a cold Windows run exceeds Jest’s default 5 seconds, repeat with `npm test -- --testTimeout=60000 --verbose` and `npm run test:android -- --testTimeout=60000 --verbose`. Investigate persistent failures separately.

@@ -7,7 +7,7 @@ it('keeps the branded welcome, date, aim and preview disclosure', async () => {
   expect(screen.getByRole('header', { name: 'Welcome to wildTasks' })).toBeTruthy();
   expect(screen.getByText(new Date().toLocaleDateString('en-US', { dateStyle: 'full' }))).toBeTruthy();
   expect(screen.getByText('Manage forest projects, coordinate your team, and track field observations in one place.')).toBeTruthy();
-  expect(screen.getByText(/No server connection/)).toBeTruthy();
+  expect(screen.getByText(/Not configured/)).toBeTruthy();
 });
 
 it('recovers from an unknown path', async () => {

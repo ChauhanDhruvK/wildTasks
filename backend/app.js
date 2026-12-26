@@ -65,7 +65,7 @@ function createApp({ repositories, clock, authenticate = createAuth, authOptions
     next();
   });
   app.use(cors({ origin: [FRONTEND_URL], credentials: true }));
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
   app.use('/api/health', healthRoutes(auth));
   app.use('/api/auth', auth.middleware, auth.router);
 

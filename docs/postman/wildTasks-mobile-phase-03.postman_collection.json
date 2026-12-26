@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "wildTasks Mobile Phase 03 \u2014 Anonymous checks",
+    "description": "GET only. Use loopback or an approved isolated HTTPS host. A 503 AUTH_UNAVAILABLE confirms refusal, not readiness.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "Liveness",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Public liveness', () => { pm.response.to.have.status(200); pm.expect(body).to.eql({ success: true, message: 'wildTasks backend is running' }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Database guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health/database"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/dashboard/summary"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/projects"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/users"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tasks guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logs guard",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/logs"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('No caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Anonymous access denied', () => { pm.expect([401,503]).to.include(pm.response.code); pm.expect(body.success).to.eql(false); pm.expect(body.code).to.eql(pm.response.code === 401 ? 'AUTH_REQUIRED' : 'AUTH_UNAVAILABLE'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

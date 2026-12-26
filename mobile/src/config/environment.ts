@@ -10,7 +10,7 @@ export function readEnvironment(mode = 'development', rawUrl?: string) {
   }
 
   const invalid = new Error('Set EXPO_PUBLIC_API_URL to a valid API base ending in /api.');
-  if (!rawUrl || /[\s\\?#@]/.test(rawUrl) || /YOUR_LOCAL_IP/i.test(rawUrl)) throw invalid;
+  if (!rawUrl || /[\s\\?#@]/.test(rawUrl) || /YOUR_(LOCAL_IP|COMPUTER_LAN_IP|STAGING_BACKEND|PRODUCTION_BACKEND)/i.test(rawUrl)) throw invalid;
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -27,7 +27,12 @@ export function readEnvironment(mode = 'development', rawUrl?: string) {
 }
 
 // Expo statically inlines public values. Never include credentials in this module.
-export const config = readEnvironment(
-  process.env.EXPO_PUBLIC_APP_ENV,
-  process.env.EXPO_PUBLIC_API_URL,
-);
+function loadConfig(): ReturnType<typeof readEnvironment> & { invalid?: boolean } {
+  try {
+    return readEnvironment(process.env.EXPO_PUBLIC_APP_ENV, process.env.EXPO_PUBLIC_API_URL);
+  } catch {
+    // Never fall back to a development host or print the rejected URL.
+    return { environment: 'production', apiUrl: null, invalid: true };
+  }
+}
+export const config = loadConfig();

@@ -1,3 +1,4 @@
+const validAuth = require('../config/authSettings');
 const session = require('express-session');
 const MemoryStore = require('memorystore')(session);
 const { rateLimit } = require('express-rate-limit');
@@ -16,11 +17,8 @@ function createAuth({ repositories, config = env, verify, now = Date.now, limit 
   const audience = config.GOOGLE_CLIENT_ID;
   const secret = config.SESSION_SECRET;
   const unavailable = () => { throw new AppError('AUTH_UNAVAILABLE'); };
-  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(audience) ||
-      !secret || secret.length < 32 || new Set(secret).size < 12 ||
-      !Number.isInteger(idle) || idle < 1 || idle > 1440 ||
-      !Number.isInteger(absolute) || absolute < 1 || absolute > 168 ||
-      config.NODE_ENV === 'production') {
+  if (!validAuth(config) || config.NODE_ENV === 'production' ||
+      (config.NODE_ENV === 'staging' && !config.FRONTEND_URL?.startsWith('https:'))) {
     return { middleware: unavailable, router, requireAuth: unavailable, revoke };
   }
 

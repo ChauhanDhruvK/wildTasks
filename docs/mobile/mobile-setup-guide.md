@@ -1,4 +1,4 @@
-# Mobile Phase 02.1 · Windows setup
+# Mobile Phase 03 · Windows setup
 
 This preview runs independently. Use fictional details only. Login and Registration validate locally and never open a session. Keep existing backend and frontend settings untouched. No spreadsheet, OAuth client, account activation or server startup is needed.
 
@@ -53,16 +53,16 @@ ipconfig
 code .env
 ```
 
-The literal template or an absent API URL in development leaves the API unconfigured. The app validates values without contacting them. Allowed modes are development, staging and production. An explicit URL must end in /api, optionally with a trailing slash. Credentials, query strings and fragments are rejected. Plain HTTP is limited to local addresses in development. Staging and production require HTTPS. Restart Metro after editing public configuration, using `npm start -- --clear` if stale.
+The literal template or an absent API URL in development leaves the API unconfigured. A configured app checks only GET /api/health. See [phone instructions](mobile-api-integration-guide.md). Allowed modes are development, staging and production. An explicit URL must end in /api, optionally with a trailing slash. Credentials, query strings and fragments are rejected. Plain HTTP is limited to local addresses in development. Staging and production require HTTPS. Restart Metro after editing public configuration, using `npm start -- --clear` if stale.
 
-| Context | Future EXPO_PUBLIC_API_URL example | Reachability |
+| Context | EXPO_PUBLIC_API_URL example | Reachability |
 |---|---|---|
 | Physical Android or iPhone | `http://192.168.1.50:5000/api` | Replace the example with the PC's private Wi-Fi IPv4 address only if an approved endpoint is listening there. Phone localhost points to the phone. |
 | Android Studio emulator | `http://10.0.2.2:5000/api` | Standard emulator alias for the host loopback service. |
 | iOS simulator on a Mac | `http://127.0.0.1:5000/api` | Refers to the local Mac host in the simulator environment. |
 | Future staging | `https://staging.example.org/api` | Example only. Use an owner-approved TLS host and set EXPO_PUBLIC_APP_ENV to staging. |
 
-**The current Express application binds loopback.** Putting a PC IP in a file does not make that API reachable on a physical phone. Metro serves app code only. Mobile OS cleartext policies can also block HTTP. Leave the server binding, browser origin checks and security settings intact. Real connectivity requires an approved reachable HTTPS endpoint and native identity support in a future phase. Never copy backend secrets, private keys, session material or a Sheets ID into mobile.
+**The current Express application binds loopback.** Putting a PC IP in a file does not make that API reachable on a physical phone. Metro serves app code only. Mobile OS cleartext policies can also block HTTP. Leave the server binding, browser origin checks and security settings intact. Use the optional private health listener for development probes. Business data requires future native identity approval. Never copy backend secrets, private keys, session material or a Sheets ID into mobile.
 
 ## 4. Repair a partial installation
 

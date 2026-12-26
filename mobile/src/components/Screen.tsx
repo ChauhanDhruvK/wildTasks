@@ -3,7 +3,7 @@ import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { config } from '../config/environment';
+import { ConnectionStatus } from './ConnectionStatus';
 import { colors, font, radius, space, usePalette } from '../theme';
 import { Icon } from './Icon';
 
@@ -29,9 +29,7 @@ export function Screen({ children, back = false }: PropsWithChildren<{ back?: bo
           <Text style={[styles.name, { color: palette.ink }]}>wild<Text style={{ color: palette.primary }}>Tasks</Text></Text>
         </View>
         {children}
-        <Text style={[styles.note, { color: palette.muted }]}>
-          Mobile preview · {config.environment} · No server connection
-        </Text>
+        <ConnectionStatus />
       </ScrollView>
     </SafeAreaView>
   );
@@ -44,5 +42,4 @@ const styles = StyleSheet.create({
   back: { width: 48, height: 48, borderRadius: radius.pill, justifyContent: 'center', alignItems: 'center' },
   logo: { backgroundColor: colors.banner.sky, borderRadius: radius.sm, padding: space.sm },
   name: { fontFamily: font.bold, fontSize: 26, letterSpacing: -1, flexShrink: 1 },
-  note: { fontFamily: font.regular, fontSize: 13, textAlign: 'center', marginBottom: space.lg },
 });
