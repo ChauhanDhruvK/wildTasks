@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createClient } from '../src/api/client';
 import { checkHealth } from '../src/api/health';
-import { config, readEnvironment } from '../src/config/environment';
+import { readEnvironment } from '../src/config/environment';
 import { ConnectionProvider, ConnectionStatus } from '../src/components/ConnectionStatus';
 
 const base = 'https://stage.example.org/api';
@@ -17,11 +17,11 @@ function mockFetch() {
   return jest.spyOn(global, 'fetch').mockRejectedValue(new TypeError('private diagnostic'));
 }
 beforeEach(() => {
-  config.apiUrl = base;
+  process.env.EXPO_PUBLIC_API_URL = base;
   jest.spyOn(console, 'debug').mockImplementation(() => {});
 });
 afterEach(() => {
-  config.apiUrl = null;
+  delete process.env.EXPO_PUBLIC_API_URL;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -121,7 +121,7 @@ it('cancels a pending read and blocks pre-cancelled calls', async () => {
 
 const component = <ConnectionProvider><ConnectionStatus /></ConnectionProvider>;
 it('displays missing configuration without any fetch', async () => {
-  config.apiUrl = null;
+  delete process.env.EXPO_PUBLIC_API_URL;
   const mock = mockFetch();
   await render(component);
   expect(screen.getByText(/Not configured/)).toBeTruthy();
@@ -163,4 +163,43 @@ it('reports offline only on explicit platform evidence', async () => {
     if (original) Object.defineProperty(navigator, 'onLine', original);
     else Reflect.deleteProperty(navigator, 'onLine');
   }
+});
+
+it('picks up a development URL after a missing setting and probes exactly one /api/health', async () => {
+  delete process.env.EXPO_PUBLIC_API_URL;
+  const mock = mockFetch().mockResolvedValue(healthy());
+  const ui = () => <ConnectionProvider><ConnectionStatus /></ConnectionProvider>;
+  const view = await render(ui());
+  expect(screen.getByText(/Set EXPO_PUBLIC_API_URL/)).toBeTruthy();
+  expect(mock).not.toHaveBeenCalled();
+  process.env.EXPO_PUBLIC_API_URL = 'http://10.50.20.30:5000/api/';
+  await view.rerender(ui());
+  expect(await screen.findByText('Mobile preview · development · Backend connected')).toBeTruthy();
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(mock.mock.calls[0]?.[0]).toBe('http://10.50.20.30:5000/api/health');
+  delete process.env.EXPO_PUBLIC_API_URL;
+  await view.rerender(ui());
+  expect(screen.getByText(/Not configured/)).toBeTruthy();
+});
+
+it.each([
+  ['http://YOUR_LOCAL_IP:5000/api', /Replace YOUR_LOCAL_IP/],
+  ['http://10.50.20.30:5000/api/api', /Invalid API configuration/],
+] as const)('explains a configuration issue before fetching %s', async (url, message) => {
+  process.env.EXPO_PUBLIC_API_URL = url;
+  const mock = mockFetch();
+  await render(component);
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(mock).not.toHaveBeenCalled();
+});
+
+it('keeps a configured LAN endpoint available for Retry after an HTTP error', async () => {
+  process.env.EXPO_PUBLIC_API_URL = 'http://10.50.20.30:5000/api';
+  const mock = mockFetch().mockResolvedValueOnce(reply(500, 'down')).mockResolvedValueOnce(healthy());
+  await render(component);
+  expect(await screen.findByText(/Backend unavailable/)).toBeTruthy();
+  expect(screen.queryByText(/Not configured/)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Mobile preview · development · Backend connected')).toBeTruthy();
+  expect(mock).toHaveBeenCalledTimes(2);
 });

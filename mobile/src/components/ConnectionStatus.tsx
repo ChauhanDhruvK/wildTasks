@@ -1,41 +1,55 @@
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { checkHealth, labels, type Health } from '../api/health';
-import { config } from '../config/environment';
+import { loadConfig, type ApiConfig } from '../config/environment';
 import { font, usePalette } from '../theme';
 
-const Context = createContext<{ state: Health; retry: () => void } | null>(null);
+type Connection = { state: Health; retry: () => void; settings: ApiConfig };
+const Context = createContext<Connection | null>(null);
 
 export function ConnectionProvider({ children }: PropsWithChildren) {
-  const [state, setState] = useState<Health>(config.apiUrl ? 'checking' : 'unconfigured');
+  const { apiUrl, environment, issue } = loadConfig();
+  const settings = useMemo(() => ({ apiUrl, environment, issue }), [apiUrl, environment, issue]);
   const [revision, setRevision] = useState(0);
+  const [probe, setProbe] = useState<{ settings: ApiConfig; state: Health }>();
+  const state = !apiUrl ? (issue === 'invalid' ? 'invalid' : 'unconfigured')
+    : probe?.settings === settings ? probe.state : 'checking';
+
   useEffect(() => {
-    if (!config.apiUrl) return;
+    if (__DEV__ && process.env.NODE_ENV !== 'test') {
+      console.info('[wildTasks] EXPO_PUBLIC_API_URL:', issue ?? 'configured',
+        issue ? 'Check mobile/.env and fully reload Expo Go.' : environment);
+    }
+    if (!apiUrl) return;
     const controller = new AbortController();
-    void checkHealth(controller.signal).then(next => {
-      if (!controller.signal.aborted) setState(next);
+    void checkHealth(controller.signal, settings).then(next => {
+      if (!controller.signal.aborted) setProbe({ settings, state: next });
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [apiUrl, environment, issue, revision, settings]);
   function retry() {
-    setState('checking');
+    setProbe(undefined);
     setRevision(value => value + 1);
   }
-  return <Context.Provider value={{ state, retry }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ state, retry, settings }}>{children}</Context.Provider>;
 }
 
 export function ConnectionStatus() {
   const connection = useContext(Context);
   const palette = usePalette();
   if (!connection) return null;
-  const { state, retry } = connection;
+  const { state, retry, settings } = connection;
   return (
     <View style={{ alignItems: 'center' }}>
       <Text accessibilityLiveRegion="polite" style={{ color: palette.muted, fontFamily: font.regular, textAlign: 'center' }}>
-        Mobile preview · {config.invalid ? 'Invalid API configuration. Check the environment and /api URL.'
-          : config.environment + ' · ' + labels[state]}
+        Mobile preview · {state === 'invalid' ? labels[state] : settings.environment + ' · ' + labels[state]}
       </Text>
-      {config.apiUrl && state !== 'checking' && (
+      {__DEV__ && state === 'unconfigured' && (
+        <Text style={{ color: palette.muted, fontFamily: font.regular, textAlign: 'center' }}>
+          {settings.issue === 'placeholder' ? 'Replace YOUR_LOCAL_IP' : 'Set EXPO_PUBLIC_API_URL'} in mobile/.env and reload Expo Go.
+        </Text>
+      )}
+      {settings.apiUrl && state !== 'checking' && (
         <Pressable accessibilityRole="button" onPress={retry}
           style={{ minHeight: 48, minWidth: 80, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: palette.primary, fontFamily: font.bold }}>{state === 'connected' ? 'Refresh' : 'Retry'}</Text>

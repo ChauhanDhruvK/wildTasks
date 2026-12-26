@@ -1,3 +1,5 @@
+const placeholder = 'http://YOUR_LOCAL_IP:5000/api';
+
 type Environment = 'development' | 'staging' | 'production';
 
 export function readEnvironment(mode = 'development', rawUrl?: string) {
@@ -5,7 +7,7 @@ export function readEnvironment(mode = 'development', rawUrl?: string) {
     throw new Error('Invalid EXPO_PUBLIC_APP_ENV.');
   }
   const environment: Environment = mode;
-  if (mode === 'development' && (!rawUrl || rawUrl === 'http://YOUR_LOCAL_IP:5000/api')) {
+  if (mode === 'development' && (!rawUrl || rawUrl === placeholder)) {
     return { environment, apiUrl: null };
   }
 
@@ -26,13 +28,21 @@ export function readEnvironment(mode = 'development', rawUrl?: string) {
   return { environment, apiUrl: url.origin + '/api' };
 }
 
-// Expo statically inlines public values. Never include credentials in this module.
-function loadConfig(): ReturnType<typeof readEnvironment> & { invalid?: boolean } {
+export type ApiConfig = ReturnType<typeof readEnvironment> & {
+  issue?: 'missing' | 'placeholder' | 'invalid';
+};
+
+// Expo transforms these exact dot accesses. Read at use time so a refreshed
+// development environment does not leave a module-level snapshot behind.
+export function loadConfig(): ApiConfig {
+  const mode = process.env.EXPO_PUBLIC_APP_ENV;
+  const url = process.env.EXPO_PUBLIC_API_URL;
   try {
-    return readEnvironment(process.env.EXPO_PUBLIC_APP_ENV, process.env.EXPO_PUBLIC_API_URL);
+    const settings = readEnvironment(mode, url);
+    if (settings.apiUrl) return settings;
+    return { ...settings, issue: url === placeholder ? 'placeholder' : 'missing' };
   } catch {
-    // Never fall back to a development host or print the rejected URL.
-    return { environment: 'production', apiUrl: null, invalid: true };
+    // Fail closed without disclosing a rejected URL or guessing a LAN host.
+    return { environment: 'production', apiUrl: null, issue: 'invalid' };
   }
 }
-export const config = loadConfig();

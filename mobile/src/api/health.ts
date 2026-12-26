@@ -1,8 +1,9 @@
 import { createClient } from './client';
 import { ApiError } from './errors';
-import { config } from '../config/environment';
+import { loadConfig } from '../config/environment';
 
 export const labels = {
+  invalid: 'Invalid API configuration. Check the environment and /api URL.',
   unconfigured: 'Not configured',
   checking: 'Checking connection…',
   connected: 'Backend connected',
@@ -13,12 +14,12 @@ export const labels = {
 };
 export type Health = keyof typeof labels;
 
-export async function checkHealth(signal: AbortSignal): Promise<Health> {
-  if (!config.apiUrl) return 'unconfigured';
+export async function checkHealth(signal: AbortSignal, config = loadConfig()): Promise<Health> {
+  if (!config.apiUrl) return config.issue === 'invalid' ? 'invalid' : 'unconfigured';
   // Only report offline when the platform explicitly indicates it.
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
   try {
-    const result = await createClient()('GET', 'health', () => undefined, { signal });
+    const result = await createClient(config)('GET', 'health', () => undefined, { signal });
     return result.message === 'wildTasks backend is running' ? 'connected' : 'unavailable';
   } catch (error) {
     if (error instanceof ApiError) {

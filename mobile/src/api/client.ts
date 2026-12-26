@@ -1,4 +1,4 @@
-import { config, readEnvironment } from '../config/environment';
+import { loadConfig, readEnvironment } from '../config/environment';
 import { ApiError, httpError } from './errors';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -70,7 +70,7 @@ function pause(signal?: AbortSignal) {
   });
 }
 
-export function createClient(settings: Settings = config) {
+export function createClient(settings: Settings = loadConfig()) {
   const { apiUrl, environment } = readEnvironment(settings.environment, settings.apiUrl ?? undefined);
   return async function request<T>(method: Method, path: string, decode: Decoder<T>, options: Options = {}) {
     const { body, query, signal, timeoutMs = 6000 } = options;
