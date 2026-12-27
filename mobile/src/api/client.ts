@@ -7,6 +7,7 @@ type Options = {
   timeoutMs?: number;
   query?: Record<string, string | boolean | number>;
   body?: unknown;
+  bearer?: string;
 };
 export type ApiResponse<T> = { success: true; message: string; data: T };
 type Decoder<T> = (value: unknown) => T;
@@ -85,6 +86,10 @@ export function createClient(settings: Settings = loadConfig()) {
       } catch {
         throw new ApiError('BAD_REQUEST');
       }
+    }
+    if (options.bearer) {
+      if (!url.startsWith('https://') || !/^[\w-]{43}$/.test(options.bearer)) throw new ApiError('CONFIG');
+      init.headers = { ...init.headers, Authorization: 'Bearer ' + options.bearer };
     }
     for (let index = 0; ; index++) {
       if (signal?.aborted) throw new ApiError('CANCELLED');

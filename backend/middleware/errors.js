@@ -5,6 +5,7 @@ const { DatabaseError } = require('../database/errors');
 const AppError = require('../utils/appError');
 
 const appStatuses = {
+  LOGIN_LIMIT: 429,
   AUTH_REQUIRED: 401,
   IDENTITY_REJECTED: 401,
   ACCOUNT_DENIED: 403,

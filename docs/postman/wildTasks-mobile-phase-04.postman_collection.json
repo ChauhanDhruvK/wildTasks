@@ -1,0 +1,194 @@
+{
+  "info": {
+    "name": "wildTasks Mobile 04 isolated HTTPS only",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://127.0.0.1:5443/api"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get('baseUrl') !== 'https://127.0.0.1:5443/api' || pm.variables.get('isolatedTest') !== 'yes') {",
+          "  console.warn('Skipped. Confirm isolated TLS loopback fixture and set isolatedTest=yes.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Sign in an enrolled active member",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"member@example.invalid\",\n  \"password\": \"{{password}}\",\n  \"remember\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Request enrollment code for approved member",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/invitation",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"member@example.invalid\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Verify mailbox and enroll regular member",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"member@example.invalid\",\n  \"code\": \"{{code}}\",\n  \"name\": \"Test Member\",\n  \"password\": \"{{password}}\",\n  \"confirm\": \"{{confirm}}\",\n  \"terms\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Request recovery code",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/forgot",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"member@example.invalid\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Replace password and revoke existing sessions",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/reset",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"member@example.invalid\",\n  \"code\": \"{{code}}\",\n  \"password\": \"{{password}}\",\n  \"confirm\": \"{{confirm}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Rotate session once",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/refresh",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Revoke session family",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/logout",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Start system browser Google sign-in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/challenge",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"platform\": \"android\",\n  \"proof\": \"{{proof}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Redeem proof-bound Google ticket",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/mobile/v1/auth/exchange",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticket\": \"{{ticket}}\",\n  \"secret\": \"{{secret}}\",\n  \"remember\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Read own mobile profile",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/mobile/v1/auth/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ]
+      }
+    }
+  ]
+}

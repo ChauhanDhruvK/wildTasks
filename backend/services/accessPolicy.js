@@ -81,14 +81,14 @@ function managedUsers(service, repos, revoke, recheck) {
     }),
     updateUser: (id, patch) => serializeAccount(async () => {
       await protect(id, patch);
-      if ('type' in patch || 'isActive' in patch || 'email' in patch) revoke(id);
+      if ('type' in patch || 'isActive' in patch || 'email' in patch) await revoke(id);
       return service.updateUser(id, patch);
     }),
     deleteUser: id => serializeAccount(async () => {
       await protect(id);
       if ((await repos.logs.findByField('createdBy', id)).length) throw new AppError('USER_HAS_LOGS');
       const result = await service.deleteUser(id);
-      revoke(id);
+      await revoke(id);
       return result;
     }),
   };

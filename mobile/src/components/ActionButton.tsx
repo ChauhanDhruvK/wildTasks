@@ -6,18 +6,19 @@ type Props = {
   label: string;
   icon?: IconName;
   outlined?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 };
 
-export function ActionButton({ label, icon, outlined, onPress }: Props) {
+export function ActionButton({ label, icon, outlined, disabled, onPress }: Props) {
   const palette = usePalette();
   const color = outlined ? palette.primary : '#ffffff';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    <Pressable disabled={disabled} accessibilityState={{ disabled }} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [styles.button, {
         backgroundColor: outlined ? palette.card : colors.light.primary,
         borderColor: outlined ? palette.primary : colors.light.primary,
-        opacity: pressed ? 0.75 : 1,
+        opacity: disabled || pressed ? 0.75 : 1,
       }]}>
       {icon && <Icon name={icon} color={color} size={21} />}
       <Text style={[styles.label, { color }]}>{label}</Text>

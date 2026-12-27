@@ -1,4 +1,5 @@
 const messages = {
+  LOGIN_LIMIT: 'Try again later.',
   AUTH_REQUIRED: 'Sign in again.',
   IDENTITY_REJECTED: 'Sign-in could not be verified.',
   ACCOUNT_DENIED: 'Sign-in unavailable for this account. Contact an administrator.',

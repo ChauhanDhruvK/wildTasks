@@ -27,6 +27,7 @@
     "plugins": [
       ["expo-router", { "sitemap": false }],
       "expo-font",
+      ["expo-secure-store", { "configureAndroidBackup": true, "faceIDPermission": false }],
       ["expo-splash-screen", {
         "image": "./assets/adaptive.png",
         "imageWidth": 160,

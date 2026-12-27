@@ -1,9 +1,15 @@
 openapi: 3.1.0
 info:
-  title: wildTasks browser API and public mobile probe
-  version: 1.0.0
-  description: Inventory snapshot. No native identity, refresh, idempotency or change
-    feed. Staging and production URLs are examples only.
+  title: wildTasks web and gated mobile API
+  version: 1.1.1
+  description: >-
+    Native authentication is opt-in on isolated HTTPS staging with a migrated
+    authentication database and authenticated SMTP. Google needs a configured
+    platform broker. Business records and permissions remain in Sheets.
+    Native POSTs and callback have per-IP limits of 15 per minute. Email requests
+    also have shared address limits of 15 per minute per operation, reduced to
+    3 for invitation and forgot. Missing infrastructure fails closed.
+    HTTPS origins are examples. The private HTTP listener supports liveness only.
 servers:
 - url: http://127.0.0.1:5000/api
 - url: https://staging.example.org/api
@@ -283,6 +289,7 @@ paths:
         cross-field rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: projectId
         in: query
@@ -337,6 +344,7 @@ paths:
         rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: search
         in: query
@@ -428,16 +436,19 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -488,6 +499,7 @@ paths:
         rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -532,6 +544,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -541,13 +554,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -599,6 +614,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -608,13 +624,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -659,6 +677,7 @@ paths:
         rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: search
         in: query
@@ -789,16 +808,19 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -854,6 +876,7 @@ paths:
         rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -898,6 +921,7 @@ paths:
         for cross-field rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -907,13 +931,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -963,6 +989,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -972,13 +999,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1021,6 +1050,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: search
         in: query
@@ -1114,16 +1144,19 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1175,6 +1208,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -1219,6 +1253,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -1228,13 +1263,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1286,6 +1323,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -1295,13 +1333,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1346,6 +1386,7 @@ paths:
         offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: search
         in: query
@@ -1504,16 +1545,19 @@ paths:
         cross-field rules and offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1567,6 +1611,7 @@ paths:
         offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -1611,6 +1656,7 @@ paths:
         offline limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -1620,13 +1666,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1677,6 +1725,7 @@ paths:
         limits.
       security:
       - webSession: []
+      - mobileBearer: []
       parameters:
       - name: id
         in: path
@@ -1686,13 +1735,15 @@ paths:
           format: uuid
       - name: Origin
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           type: string
           format: uri
       - name: X-WildTasks
         in: header
-        required: true
+        description: Required for browser writes only. Omit on native requests.
+        required: false
         schema:
           const: '1'
       responses:
@@ -1728,13 +1779,668 @@ paths:
           $ref: '#/components/responses/500'
         '503':
           $ref: '#/components/responses/503'
+  /mobile/v1/auth/login:
+    post:
+      summary: Sign in an enrolled active member
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                remember:
+                  type: boolean
+                  default: false
+              required:
+              - email
+              - password
+              additionalProperties: false
+      responses:
+        '200':
+          description: Sign in an enrolled active member
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NativeSession'
+                required:
+                - success
+                - message
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/invitation:
+    post:
+      summary: Request enrollment code for approved member
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+              required:
+              - email
+              additionalProperties: false
+      responses:
+        '200':
+          description: Request enrollment code for approved member
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required:
+                - success
+                - message
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/register:
+    post:
+      summary: Verify mailbox and enroll regular member
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                code:
+                  $ref: '#/components/schemas/Opaque'
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                password:
+                  type: string
+                  minLength: 15
+                  maxLength: 128
+                  description: At least six distinct characters
+                confirm:
+                  type: string
+                  description: Must equal password
+                terms:
+                  const: true
+              required:
+              - email
+              - code
+              - name
+              - password
+              - confirm
+              - terms
+              additionalProperties: false
+      responses:
+        '200':
+          description: Verify mailbox and enroll regular member
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required:
+                - success
+                - message
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/forgot:
+    post:
+      summary: Request recovery code
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+              required:
+              - email
+              additionalProperties: false
+      responses:
+        '200':
+          description: Request recovery code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required:
+                - success
+                - message
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/reset:
+    post:
+      summary: Replace password and revoke existing sessions
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                code:
+                  $ref: '#/components/schemas/Opaque'
+                password:
+                  type: string
+                  minLength: 15
+                  maxLength: 128
+                  description: At least six distinct characters
+                confirm:
+                  type: string
+                  description: Must equal password
+              required:
+              - email
+              - code
+              - password
+              - confirm
+              additionalProperties: false
+      responses:
+        '200':
+          description: Replace password and revoke existing sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required:
+                - success
+                - message
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/refresh:
+    post:
+      summary: Rotate session once
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  $ref: '#/components/schemas/Opaque'
+              required:
+              - refreshToken
+              additionalProperties: false
+      responses:
+        '200':
+          description: Rotate session once
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NativeSession'
+                required:
+                - success
+                - message
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/logout:
+    post:
+      summary: Revoke session family
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  $ref: '#/components/schemas/Opaque'
+              required:
+              - refreshToken
+              additionalProperties: false
+      responses:
+        '200':
+          description: Revoke session family
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                required:
+                - success
+                - message
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/challenge:
+    post:
+      summary: Start system browser Google sign-in
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                platform:
+                  type: string
+                  enum:
+                  - android
+                  - ios
+                proof:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
+              required:
+              - platform
+              - proof
+              additionalProperties: false
+      responses:
+        '200':
+          description: Start system browser Google sign-in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                        format: uri
+                      state:
+                        $ref: '#/components/schemas/Opaque'
+                    required:
+                    - url
+                    - state
+                    additionalProperties: false
+                required:
+                - success
+                - message
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/callback:
+    get:
+      summary: Google return to server
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      parameters:
+      - in: query
+        name: state
+        required: true
+        schema:
+          $ref: '#/components/schemas/Opaque'
+      - in: query
+        name: code
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: error
+        required: false
+        schema:
+          type: string
+      responses:
+        '303':
+          description: Return ticket or denial with state to wildtasks://google-return
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/exchange:
+    post:
+      summary: Redeem proof-bound Google ticket
+      servers:
+      - url: https://staging.example.org/api
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ticket:
+                  $ref: '#/components/schemas/Opaque'
+                secret:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
+                remember:
+                  type: boolean
+                  default: false
+              required:
+              - ticket
+              - secret
+              additionalProperties: false
+      responses:
+        '200':
+          description: Redeem proof-bound Google ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NativeSession'
+                required:
+                - success
+                - message
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /mobile/v1/auth/me:
+    get:
+      summary: Read own mobile profile
+      servers:
+      - url: https://staging.example.org/api
+      security:
+      - mobileBearer: []
+      responses:
+        '200':
+          description: Read own mobile profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NativeUser'
+                required:
+                - success
+                - message
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '429':
+          $ref: '#/components/responses/429'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
 components:
   securitySchemes:
+    mobileBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
     webSession:
       type: apiKey
       in: cookie
       name: wildtasks.sid
   schemas:
+    NativeUser:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        mobile:
+          type: string
+        type:
+          type: string
+          enum:
+          - user
+          - admin
+        name:
+          type: string
+          maxLength: 150
+      additionalProperties: false
+      required:
+      - userId
+      - email
+      - mobile
+      - type
+    Opaque:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{43}$
+    NativeSession:
+      type: object
+      properties:
+        accessToken:
+          $ref: '#/components/schemas/Opaque'
+        refreshToken:
+          $ref: '#/components/schemas/Opaque'
+        expiresIn:
+          type: integer
+          minimum: 1
+          maximum: 600
+        user:
+          $ref: '#/components/schemas/NativeUser'
+      required:
+      - accessToken
+      - refreshToken
+      - expiresIn
+      - user
+      additionalProperties: false
     Status:
       type: string
       enum:

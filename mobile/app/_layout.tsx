@@ -1,3 +1,4 @@
+import { AuthProvider } from '../src/auth/AuthProvider';
 import { ConnectionProvider } from '../src/components/ConnectionStatus';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
@@ -22,7 +23,7 @@ export default function RootLayout() {
   return (
     <ConnectionProvider>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.surface } }} />
+      <AuthProvider><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.surface } }} /></AuthProvider>
     </ConnectionProvider>
   );
 }

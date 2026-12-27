@@ -1,6 +1,22 @@
-import { Preview } from '../../src/components/Preview';
+import { router } from 'expo-router';
+import { Text } from 'react-native';
+import { useAuth } from '../../src/auth/AuthProvider';
+import { ActionButton } from '../../src/components/ActionButton';
+import { Screen } from '../../src/components/Screen';
+import { WelcomeBanner } from '../../src/components/WelcomeBanner';
+import { font, usePalette } from '../../src/theme';
 
 export default function Dashboard() {
-  return <Preview icon="dashboard" title="Dashboard preview"
-    description="Project and field activity will appear here when your workspace is connected." />;
+  const { user, logout } = useAuth();
+  const colors = usePalette();
+  return (
+    <Screen>
+      <WelcomeBanner />
+      <Text accessibilityRole="header" style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24 }}>
+        {user?.type === 'admin' ? 'Administrator dashboard' : 'My dashboard'}
+      </Text>
+      <ActionButton label="Profile" icon="profile" onPress={() => router.push('/profile')} />
+      <ActionButton label="Logout" outlined onPress={logout} />
+    </Screen>
+  );
 }

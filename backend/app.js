@@ -22,6 +22,8 @@ const { createDashboardRoutes } = require('./routes/dashboardRoutes');
 const { createDashboardController } = require('./controllers/dashboardController');
 const { createDashboardService } = require('./services/dashboardService');
 
+const createMobileService = require('./services/mobileAuth');
+const createMobileRoutes = require('./routes/mobileAuthRoutes');
 const createAuth = require('./middleware/auth');
 const { allow, personal, managedUsers } = require('./services/accessPolicy');
 
@@ -48,7 +50,7 @@ function logRouter({ logs }, actor, clock, revoke, recheck) {
   return createLogRoutes(createLogController(service));
 }
 
-function createApp({ repositories, clock, authenticate = createAuth, authOptions } = {}) {
+function createApp({ repositories, clock, authenticate = createAuth, authOptions, mobileOptions } = {}) {
   const app = express();
   // Share lazy storage handles without ever caching an actor or scoped result.
   const handles = {};
@@ -59,6 +61,22 @@ function createApp({ repositories, clock, authenticate = createAuth, authOptions
   const resolve = () => handles;
   const auth = authenticate({ ...authOptions, repositories: resolve });
 
+  const mobile = auth.available && mobileOptions?.store && createMobileService({
+    ...mobileOptions, users: () => handles.users, revokeWeb: auth.revoke,
+  });
+  const native = createMobileRoutes(mobile, mobileOptions?.limit, mobileOptions?.consume);
+  const revoke = async id => {
+    auth.revoke(id);
+    if (mobile) await mobile.revoke(id);
+  };
+  function identify(req, res, next) {
+    if (req.headers.authorization) return native.bearer(req, res, next);
+    return auth.middleware(req, res, next);
+  }
+  function requireIdentity(req, res, next) {
+    return req.headers.authorization && req.user ? next() : auth.requireAuth(req, res, next);
+  }
+
   app.use(helmet());
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -67,12 +85,13 @@ function createApp({ repositories, clock, authenticate = createAuth, authOptions
   app.use(cors({ origin: [FRONTEND_URL], credentials: true }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/health', healthRoutes(auth));
+  app.use('/api/mobile/v1/auth', native.router);
   app.use('/api/auth', auth.middleware, auth.router);
 
   function protect(resource, build) {
-    app.use('/api/' + resource, auth.middleware, auth.requireAuth, allow(resource), (req, res, next) => {
+    app.use('/api/' + resource, identify, requireIdentity, allow(resource), (req, res, next) => {
       const repos = req.user.type === 'admin' ? resolve() : personal(resolve(), req.user);
-      const router = build(repos, req.user, clock, auth.revoke, req.recheck);
+      const router = build(repos, req.user, clock, revoke, req.recheck);
       return router(req, res, next);
     });
   }

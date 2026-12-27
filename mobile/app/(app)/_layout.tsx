@@ -1,6 +1,8 @@
-import { Redirect } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
+import { useAuth } from '../../src/auth/AuthProvider';
 
-// No authenticated mobile session exists yet. Never mount private children.
 export default function PrivateLayout() {
-  return <Redirect href="/" />;
+  const { user, api } = useAuth();
+  if (!user) return <Redirect href={api ? '/login' : '/'} />;
+  return <Stack key={user.userId} screenOptions={{ headerShown: false }} />;
 }

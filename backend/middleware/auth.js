@@ -71,7 +71,7 @@ function createAuth({ repositories, config = env, verify, now = Date.now, limit 
   router.post('/google', limiter(), controller.login);
   router.get('/me', requireAuth, controller.me);
   router.post('/logout', controller.logout);
-  return { middleware, router, requireAuth, revoke };
+  return { available: true, middleware, router, requireAuth, revoke };
 }
 
 module.exports = createAuth;

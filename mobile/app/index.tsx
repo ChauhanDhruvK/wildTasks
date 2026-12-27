@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { useAuth } from '../src/auth/AuthProvider';
+import { Redirect, router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../src/components/ActionButton';
 import { Screen } from '../src/components/Screen';
@@ -7,6 +8,8 @@ import { font, space, usePalette } from '../src/theme';
 
 export default function Welcome() {
   const palette = usePalette();
+  const { user } = useAuth();
+  if (user) return <Redirect href="/dashboard" />;
   return (
     <Screen>
       <WelcomeBanner />

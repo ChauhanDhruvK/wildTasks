@@ -1,8 +1,8 @@
 # Web and mobile operation matrix
 
-All paths below are relative to `/api`. The 27 explicit operations correspond to [OpenAPI](openapi.yaml) and the [rules and payloads](api-contracts.md). Express HEAD behavior, CORS preflights and the separate development health listener add no business operations. No standalone profile, settings, native session, registration, upload, notification or sync route exists.
+All paths below are relative to `/api`. The original 27 operations and 11 native operations correspond to [OpenAPI](openapi.yaml) and the [rules and payloads](api-contracts.md). Express HEAD behavior, CORS preflights and the separate development health listener add no business operations. No standalone profile, settings, upload, notification or sync route exists.
 
-The web column gives the allowed caller. Member includes only active regular accounts within their current scope. Admin sees all. Session means either active role. Mobile currently invokes only liveness. “Gated” means reusable JSON after future native identity approval. All writes remain online and require trusted browser Origin and X-WildTasks. Standard 400/413 parsing, 401 session, 403 policy/storage, 500 integrity/unknown outcome and 503 configuration/storage failures apply where relevant. Codes in the table highlight additional outcomes.
+The web column gives the allowed caller. Member includes only active regular accounts within their current scope. Admin sees all. Session means either active role. Liveness works by default. “Gated” business operations accept verified HTTPS bearer sessions when configured. Browser writes require trusted Origin and X-WildTasks. Database health and browser identity routes remain cookie-only. All writes remain online. Standard 400/413 parsing, 401 session, 403 policy/storage, 500 integrity/unknown outcome and 503 configuration/storage failures apply where relevant. Codes in the table highlight additional outcomes.
 
 | Method and path | Web permission and purpose | Input → success data | Special errors | Mobile and offline policy |
 |---|---|---|---|---|
@@ -35,3 +35,8 @@ The web column gives the allowed caller. Member includes only active regular acc
 | DELETE /logs/{id} | Admin, remove | UUID → 200 Deletion | 404 | Gated, online |
 
 Snapshot and draft policies are proposals only. Nothing is cached or synchronized in Phase 03.
+
+
+## Native identity operations
+
+See the [native contract table](api-contracts.md#native-identity) for all 11 paths, inputs and results. None operate offline. The system browser handles the callback only. Mobile uses its own me and logout operations. The browser website never needs a mobile token. The private listener exposes none of these operations.
