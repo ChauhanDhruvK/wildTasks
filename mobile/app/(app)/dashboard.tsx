@@ -15,6 +15,8 @@ export default function Dashboard() {
       <Text accessibilityRole="header" style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24 }}>
         {user?.type === 'admin' ? 'Administrator dashboard' : 'My dashboard'}
       </Text>
+      <ActionButton label="Projects" onPress={() => router.push('/projects')} />
+      {user?.type === 'admin' && <ActionButton label="Users" outlined onPress={() => router.push('/users')} />}
       <ActionButton label="Profile" icon="profile" onPress={() => router.push('/profile')} />
       <ActionButton label="Logout" outlined onPress={logout} />
     </Screen>

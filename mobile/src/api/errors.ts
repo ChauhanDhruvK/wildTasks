@@ -1,4 +1,15 @@
+const conflicts = {
+  PROJECT_HAS_TASKS: 'This project has tasks. Remove the related tasks before deleting it.',
+  PROJECT_DATE_CONFLICT: 'These dates would exclude an existing task. Adjust the project dates.',
+  DUPLICATE_EMAIL: 'This email address is already in use.',
+  LAST_ADMIN: 'Keep at least one active administrator linked to Google.',
+  USER_HAS_LOGS: 'This member owns field logs. Deactivate the account instead.',
+  USER_ASSIGNED_TO_TASKS: 'This member is assigned to tasks and cannot be deleted.',
+  IDENTITY_LOCKED: 'A linked account’s email cannot be changed.',
+};
 const messages = {
+  ...conflicts,
+  READ_ONLY: 'The database is read-only. Changes are unavailable.',
   CONFIG: 'Check the API address and request settings.',
   CANCELLED: 'Request cancelled.',
   TIMEOUT: 'The server took too long to respond.',
@@ -31,6 +42,10 @@ export class ApiError extends Error {
 
 export function httpError(status: number, value: unknown): ApiError {
   const body = value as { code?: unknown; errors?: unknown };
+  if (status === 409 && typeof body?.code === 'string' && Object.hasOwn(conflicts, body.code)) {
+    return new ApiError(body.code as keyof typeof conflicts, status);
+  }
+  if (status === 403 && body?.code === 'DATABASE_READ_ONLY') return new ApiError('READ_ONLY', status);
   if (status === 400 && body?.code === 'VALIDATION_ERROR' || status === 422) {
     const fields = Array.isArray(body?.errors) ? body.errors.flatMap(issue =>
       typeof issue?.field === 'string' && /^[a-zA-Z][\w.]{0,63}$/.test(issue.field) ? [issue.field] : []) : [];

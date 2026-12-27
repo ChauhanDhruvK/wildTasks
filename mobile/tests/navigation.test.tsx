@@ -38,7 +38,7 @@ it.each([
   expect(screen).toHavePathname('/');
 });
 
-it.each(['/dashboard', '/profile', '/(app)/profile', '/dashboard?preview=1'])(
+it.each(['/projects', '/users', '/dashboard', '/profile', '/(app)/profile', '/dashboard?preview=1'])(
   'redirects private link %s before showing private content', async initialUrl => {
     await renderRouter(routes, { initialUrl });
     expect(screen).toHavePathname('/');

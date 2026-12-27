@@ -1,3 +1,4 @@
+import { management } from '../features/management/service';
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, AppState } from 'react-native';
 import { authApi, type AuthApi, type Session, type Profile } from '../api/auth';
@@ -6,6 +7,7 @@ import { deviceStorage, sessionManager } from './session';
 
 type Auth = {
   api?: AuthApi;
+  directory?: ReturnType<typeof management>;
   user?: Profile;
   notice: string;
   login: (operation: () => Promise<Session>, remember: boolean) => Promise<void>;
@@ -50,9 +52,13 @@ function Boundary({ children, scope }: PropsWithChildren<{ scope: string }>) {
     return () => clearTimeout(timer);
   }, [manager, session?.refreshToken, session?.expiresIn]);
 
+  const userId = session?.user.userId;
+  const type = session?.user.type;
+  const directory = useMemo(() => manager && userId && type
+    ? management({ userId, type }, manager.bind()) : undefined, [manager, userId, type]);
   if (loading) return <ActivityIndicator accessibilityLabel="Restoring session" style={{ flex: 1 }} />;
   return <Context.Provider value={{
-    api, user: session?.user, notice,
+    api, directory, user: session?.user, notice,
     async login(operation, remember) {
       if (!manager) throw new Error('Unavailable');
       setNotice('');

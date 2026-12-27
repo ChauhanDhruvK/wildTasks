@@ -160,3 +160,19 @@ it('keeps a pending draft when a complete snapshot is replaced and redacts datab
   await expect(local.logs.upsert(log)).rejects.toEqual(new StorageError());
   await local.close();
 });
+
+it('restricts partial directory caching to the matching admin and preserves pending drafts on eviction', async () => {
+  await expect(store.cacheDirectory(me.userId, [project])).rejects.toThrow(StorageError);
+  await store.close();
+  store = await initialize(connect(join(dir, 'admin.db')), 'a', admin);
+  await expect(store.cacheDirectory(me.userId, [project])).rejects.toThrow(StorageError);
+  await store.replaceSnapshot({ ...sample, tasks: [{ ...task, userIds: [admin.userId] }] });
+  await store.queue.draftProgress(id(8), task.taskId, 50);
+  const contact = { ...me, mobile: '+10000000000', email: 'test@example.org' };
+  await store.cacheDirectory(admin.userId, [contact, { ...project, projectName: 'Confirmed' }]);
+  expect(await store.users.find(me.userId)).toEqual(me);
+  expect((await store.projects.find(project.projectId))?.projectName).toBe('Confirmed');
+  await store.users.evict(me.userId);
+  expect(await store.users.list()).toEqual([]);
+  expect(await store.queue.inspect()).toMatchObject([{ percentage: 50, status: 'pending' }]);
+});

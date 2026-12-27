@@ -143,6 +143,14 @@ export async function initialize(db: Sql, scope: string, account: Account) {
     'SELECT 1 FROM tasks,json_each(tasks.userIds) a WHERE taskId=? AND a.value=?', id, userId));
   return {
     projects, tasks, users, logs,
+    // Paged reads are partial. Never replace task/log snapshots or touch drafts here.
+    cacheDirectory: (owner: string, rows: (Records['projects'] | Account)[]) => write(async () => {
+      requireValid(type === 'admin' && owner === userId);
+      for (const row of rows) {
+        if ('projectId' in row) await project(row);
+        else await user({ userId: row.userId, type: row.type });
+      }
+    }),
     replaceSnapshot: (snapshot: Snapshot) => write(async () => {
       await db.execAsync('DELETE FROM tasks; DELETE FROM projects; DELETE FROM users; DELETE FROM logs');
       for (const item of snapshot.users) await user(item);

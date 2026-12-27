@@ -60,10 +60,10 @@ async function setup(t, options = {}) {
   const server = https.createServer(tls, app).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
-  function request(path, body, headers = {}) {
+  function request(path, body, headers = {}, method = body ? 'POST' : 'GET') {
     return new Promise((resolve, reject) => {
       const req = https.request({ host: '127.0.0.1', port: server.address().port, ca: tls.cert,
-        path: path.startsWith('/') ? path : prefix + path, method: body ? 'POST' : 'GET',
+        path: path.startsWith('/') ? path : prefix + path, method,
         headers: { 'Content-Type': 'application/json', ...headers },
       }, res => {
         let text = '';
@@ -241,4 +241,46 @@ test('email throttling applies to normalized addresses before any delivery', asy
   assert.equal((await request('invitation', { email })).status, 200);
   assert.equal((await request('invitation', { email: email.toUpperCase() })).status, 429);
   assert.equal(mail.length, 1);
+});
+
+test('native member can read assigned projects but cannot change them or access the directory', async t => {
+  const { request, login } = await setup(t);
+  const headers = bearer(await login());
+  const list = await request('/api/projects?limit=10&sortBy=startDate', null, headers);
+  assert.equal(list.data.items.length, 1);
+  assert.equal((await request('/api/projects/' + third.projectId, null, headers)).status, 404);
+  assert.equal((await request('/api/projects', {}, headers)).status, 403);
+  assert.equal((await request('/api/users/' + admin.userId, null, headers)).status, 403);
+});
+
+test('native admin project and user contracts over HTTPS with isolated repositories and revocation', async t => {
+  const { request, repositories } = await setup(t, { claims: { email: admin.email, sub: 'subject-' + admin.userId } });
+  await repositories.users.update(admin.userId, { googleSub: 'subject-' + admin.userId });
+  const secret = randomBytes(32).toString('hex');
+  const proof = createHash('sha256').update(secret).digest('hex');
+  const { data } = await request('challenge', { platform: 'android', proof });
+  const callback = await request('callback?state=' + data.state + '&code=fixture');
+  const ticket = new URL(callback.location).searchParams.get('ticket');
+  const headers = bearer((await request('exchange', { ticket, secret })).data);
+  for (const [name, input, key, patch] of [
+    ['projects', { projectName: 'Sample', startDate: '2026-01-01', endDate: '2026-01-01' }, 'projectId', { status: 'Hold' }],
+    ['users', { email: 'sample@example.org', mobile: '+10000000000' }, 'userId', { isActive: true }],
+  ]) {
+    const base = '/api/' + name;
+    const created = await request(base, input, headers);
+    assert.equal(created.status, 201);
+    const id = created.data[key];
+    const path = base + '/' + id;
+    const list = await request(base + '?search=sample&page=1&limit=10', null, headers);
+    assert.ok(list.data.items.some(row => row[key] === id));
+    assert.equal((await request(path, null, headers)).data[key], id);
+    const updated = await request(path, patch, headers, 'PUT');
+    assert.partialDeepStrictEqual(updated.data, { ...input, ...patch, [key]: id });
+    assert.deepEqual((await request(path, null, headers, 'DELETE')).data, { id, deleted: true });
+  }
+  const path = '/api/users/' + admin.userId;
+  assert.equal((await request(path, null, headers)).data.googleSub, undefined);
+  assert.equal((await request(path, { type: 'user' }, headers, 'PUT')).body.code, 'LAST_ADMIN');
+  await repositories.users.update(admin.userId, { type: 'user' });
+  assert.equal((await request('/api/users', null, headers)).status, 401);
 });

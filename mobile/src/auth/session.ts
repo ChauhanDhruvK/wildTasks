@@ -84,8 +84,38 @@ export function sessionManager(api: AuthApi, storage: ReturnType<typeof deviceSt
       throw error;
     }
   }
+  // Bind a request to the login generation. Refresh can rotate credentials,
+  // but switching accounts or signing out invalidates even late responses.
+  function bind() {
+    const version = generation;
+    function active() {
+      if (!current || version !== generation) throw new ApiError('CANCELLED');
+      return current;
+    }
+    return async function authorized<T>(read: boolean, operation: (token: string) => Promise<T>): Promise<T> {
+      for (let attempt = 0; ; attempt++) {
+        const token = active().accessToken;
+        try {
+          const result = await operation(token);
+          active();
+          return result;
+        } catch (error) {
+          const latest = active();
+          if (error instanceof ApiError && error.kind === 'FORBIDDEN') await recheck();
+          if (!(error instanceof ApiError) || error.kind !== 'UNAUTHORIZED') throw error;
+          if (attempt) {
+            await logout();
+            throw error;
+          }
+          if (latest.accessToken === token) await renew();
+          active();
+          if (!read) throw error;
+        }
+      }
+    };
+  }
   return {
-    renew, logout, recheck,
+    bind, renew, logout, recheck,
     async login(operation: () => Promise<Session>, remember: boolean) {
       const version = ++generation;
       await accept(await operation(), remember, version);

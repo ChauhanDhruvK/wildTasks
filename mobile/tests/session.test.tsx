@@ -139,3 +139,65 @@ it('guards direct profile links, signs in, shows profile and exits on logout', a
   expect(await screen.findByText('Welcome back')).toBeTruthy();
   expect(screen.queryByText(/member@example.org/)).toBeNull();
 }, 30000);
+
+it('renews one time on expired reads and returns only the retried result', async () => {
+  const { manager, service } = fixture();
+  await manager.login(async () => active, false);
+  const read = jest.fn().mockRejectedValueOnce(new ApiError('UNAUTHORIZED')).mockResolvedValueOnce('fresh');
+  expect(await manager.bind()(true, read)).toBe('fresh');
+  expect(service.refresh).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('never resubmits a write after expiry', async () => {
+  const { manager } = fixture();
+  await manager.login(async () => active, false);
+  const write = jest.fn().mockRejectedValue(new ApiError('UNAUTHORIZED'));
+  await expect(manager.bind()(false, write)).rejects.toMatchObject({ kind: 'UNAUTHORIZED' });
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
+it('cancels late business reads and old handles after account switching', async () => {
+  const { manager } = fixture();
+  await manager.login(async () => active, false);
+  const bound = manager.bind();
+  let finish!: (v: string) => void;
+  const late = bound(true, () => new Promise<string>(resolve => { finish = resolve; }));
+  await manager.login(async () => ({ ...active, user: { ...user, userId: 'another' } }), false);
+  finish('old');
+  await expect(late).rejects.toMatchObject({ kind: 'CANCELLED' });
+  const read = jest.fn();
+  await expect(bound(true, read)).rejects.toMatchObject({ kind: 'CANCELLED' });
+  expect(read).not.toHaveBeenCalled();
+});
+
+it('rejects a regular user deep link and hides administrator navigation', async () => {
+  process.env.EXPO_PUBLIC_API_URL = base;
+  process.env.EXPO_PUBLIC_MOBILE_AUTH = 'enabled';
+  jest.mocked(Secure.getItemAsync).mockResolvedValueOnce(active.refreshToken);
+  global.fetch = jest.fn(async path => response(String(path).endsWith('/refresh') ? active : undefined));
+  await renderRouter('./app', { initialUrl: '/users' });
+  expect(await screen.findByText('My dashboard')).toBeTruthy();
+  expect(screen.getByText('Projects')).toBeTruthy();
+  expect(screen.queryByText('Users')).toBeNull();
+  expect(jest.mocked(global.fetch).mock.calls.some(([url]) => String(url).includes('/users'))).toBe(false);
+}, 30000);
+
+it('opens both management routes from an authenticated admin home and returns home', async () => {
+  process.env.EXPO_PUBLIC_API_URL = base;
+  process.env.EXPO_PUBLIC_MOBILE_AUTH = 'enabled';
+  jest.mocked(Secure.getItemAsync).mockResolvedValueOnce(active.refreshToken);
+  global.fetch = jest.fn(async path => {
+    if (String(path).endsWith('/health')) return response(undefined);
+    if (String(path).endsWith('/refresh')) return response({ ...active, user: { ...user, type: 'admin' } });
+    return response({ items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 } });
+  });
+  await renderRouter('./app', { initialUrl: '/dashboard' });
+  expect(await screen.findByText('Administrator dashboard')).toBeTruthy();
+  for (const name of ['Projects', 'Users']) {
+    await fireEvent.press(screen.getByLabelText(name));
+    expect(await screen.findByText('No ' + name.toLowerCase() + ' yet')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Home'));
+    expect(await screen.findByText('Administrator dashboard')).toBeTruthy();
+  }
+}, 30000);
