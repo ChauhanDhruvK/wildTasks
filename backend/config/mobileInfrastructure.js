@@ -1,5 +1,5 @@
 const { createHmac } = require('node:crypto');
-const { postgres } = require('../database/auth/postgres');
+const { authSheets } = require('../database/auth/sheets');
 const { mailAdapter, mailSettings } = require('../services/authMail');
 const googleProvider = require('../services/mobileGoogle');
 const validAuth = require('./authSettings');
@@ -22,14 +22,14 @@ function googleSettings(env) {
   return google;
 }
 
-async function infrastructure(config, env = process.env) {
+async function infrastructure(config, env = process.env, openStore = authSheets) {
   const flag = env.MOBILE_AUTH_ENABLED ?? 'false';
   if (flag === 'false') return;
   if (flag !== 'true' || config.NODE_ENV !== 'staging' || !validAuth(config) ||
       config.GOOGLE_SHEETS_ACCESS_MODE !== 'readonly') throw new Error('Requires isolated HTTPS staging.');
   const google = googleSettings({ ...env, GOOGLE_CLIENT_ID: config.GOOGLE_CLIENT_ID });
   const mail = mailAdapter(mailSettings(env));
-  const store = postgres(env);
+  const store = openStore(config, env);
   try {
     await store.ready();
     await mail.verify();

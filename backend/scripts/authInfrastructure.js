@@ -1,4 +1,4 @@
-const { postgres } = require('../database/auth/postgres');
+const { authSheets } = require('../database/auth/sheets');
 const { mailSettings, mailAdapter } = require('../services/authMail');
 const config = require('../config/env');
 
@@ -9,15 +9,18 @@ async function run(command) {
     console.log('SMTP TLS and authentication verified. No message sent.');
     return;
   }
-  const db = postgres(process.env);
+  const db = authSheets(config, process.env);
   try {
     if (command === 'migrate') {
       await db.migrate();
       await db.ready();
       console.log('Authentication migrations verified.');
+    } else if (command === 'ready') {
+      await db.ready();
+      console.log('Encrypted authentication data verified.');
     } else if (command === 'check') {
       await db.ping();
-      console.log('Authentication database reachable.');
+      console.log('wildTasks_TEST metadata reachable. Run ready to verify existing auth data.');
     } else throw new Error();
   } finally { await db.close(); }
 }

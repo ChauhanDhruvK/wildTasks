@@ -37,19 +37,13 @@ $python = Join-Path $validator 'Scripts\python.exe'
 & $python -m openapi_spec_validator .\docs\mobile\openapi.yaml
 ```
 
-## 2. Separate PostgreSQL integration
+## 2. Separate authentication integration
 
-Use only the disposable local wildtasks_auth_test database described in [PostgreSQL setup](postgresql-setup-guide.md). This suite migrates and writes fictional authentication data. Never supply a production database.
+Run with a simulated Sheets endpoint and local TLS mail capture. No external credentials are needed.
 
 ```powershell
 Set-Location C:\Users\admin\wildTasks\backend
-$login = Get-Credential -UserName wildtasks_owner -Message 'Local PostgreSQL test role'
-$encoded = [uri]::EscapeDataString($login.GetNetworkCredential().Password)
-$env:AUTH_TEST_DATABASE_URL = "postgresql://wildtasks_owner:$encoded@127.0.0.1:5432/wildtasks_auth_test"
-try { npm run auth:integration } finally {
-  Remove-Item Env:AUTH_TEST_DATABASE_URL
-  Remove-Variable encoded,login
-}
+npm run auth:integration
 ```
 
 ## 3. Expo Go smoke test
@@ -69,7 +63,7 @@ Scan the QR code. Confirm the welcome banner, Login, Registration and Check samp
 
 ## 4. Later authenticated acceptance
 
-Follow [mobile authentication testing](mobile-authentication-testing.md) only after trusted HTTPS and a real isolated session are available. Expo Go cannot validate SQLCipher or the custom Google return scheme. Native compilation remains deferred. Do not enable write access to the current staging spreadsheet. The LAN health listener must stay health-only.
+Follow [mobile authentication testing](mobile-authentication-testing.md) only after trusted HTTPS and a real isolated session are available. Expo Go cannot validate SQLCipher or the custom Google return scheme. Native compilation remains deferred. Keep business access readonly. Only the [auth adapter](auth-sheets-setup.md) has separate write settings. The LAN health listener must stay health-only.
 
 1. With an approved active member, confirm Home → Projects lists assigned projects only. Open a project, check dates and UUID, try filters, search, sorting, pagination and pull-to-refresh. No create/edit/delete controls or Users route should be usable.
 2. With an approved admin, verify the directory, role filter, partial mobile search, own row restrictions and fresh details. Test long names, keyboard, back/discard, large text, light/dark modes and screen readers on both platforms.

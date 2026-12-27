@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
-const { databaseOptions } = require('../database/auth/postgres');
+const { authSheets } = require('../database/auth/sheets');
 const { mailSettings, mailAdapter } = require('../services/authMail');
 const { infrastructure, googleSettings } = require('../config/mobileInfrastructure');
 const random = () => randomBytes(32).toString('base64url');
@@ -9,17 +9,18 @@ const address = 'member@example.invalid';
 const smtp = { SMTP_HOST: 'localhost', SMTP_PORT: '1025', SMTP_SECURE: 'false',
   SMTP_USER: 'sandbox', SMTP_PASSWORD: random(), SMTP_FROM: 'auth@example.invalid' };
 
-test('database requires credentials, hosted TLS and rejects URL overrides', () => {
-  const url = 'postgresql://fixture:' + random() + '@example.invalid/test';
-  const remote = databaseOptions({ DATABASE_URL: url });
-  assert.equal(remote.ssl.rejectUnauthorized, true);
-  assert.equal(remote.ssl.minVersion, 'TLSv1.2');
-  for (const DATABASE_URL of [undefined, 'postgres://example.invalid/db', url + '?sslmode=disable', url + '#frag']) {
-    assert.throws(() => databaseOptions({ DATABASE_URL }), /Check DATABASE_URL/);
+test('dedicated Sheets writer requires isolated staging, pinned ID and independent credentials', () => {
+  const config = { NODE_ENV: 'staging', SPREADSHEET_ID: 'fixture', GOOGLE_SHEETS_ACCESS_MODE: 'readonly',
+    GOOGLE_APPLICATION_CREDENTIALS: __filename };
+  const env = { AUTH_TEST_SPREADSHEET_ID: 'fixture', AUTH_SHEETS_ACCESS_MODE: 'readwrite',
+    AUTH_SHEETS_CREDENTIALS: require.resolve('../database/auth/sheets'), AUTH_SHEETS_KEY: randomBytes(32).toString('hex') };
+  assert.doesNotThrow(() => authSheets(config, env));
+  for (const override of [{ NODE_ENV: 'production' }, { NODE_ENV: 'test' }, { GOOGLE_SHEETS_ACCESS_MODE: 'readwrite' },
+    { SPREADSHEET_ID: 'other' }]) assert.throws(() => authSheets({ ...config, ...override }, env));
+  for (const override of [{ AUTH_SHEETS_ACCESS_MODE: 'readonly' }, { AUTH_SHEETS_CREDENTIALS: __filename },
+    { AUTH_SHEETS_CREDENTIALS: 'relative' }, { AUTH_SHEETS_KEY: '' }, { AUTH_SHEETS_KEY: '0'.repeat(64) }]) {
+    assert.throws(() => authSheets(config, { ...env, ...override }));
   }
-  assert.throws(() => databaseOptions({ DATABASE_URL: url, AUTH_DB_LOCAL_PLAIN: 'true' }));
-  assert.throws(() => databaseOptions({ DATABASE_URL: url.replace('example.invalid','localhost'),
-    NODE_ENV: 'production', AUTH_DB_LOCAL_PLAIN: 'true' }));
 });
 
 test('authentication is opt-in and restricted to a valid isolated configuration', async () => {

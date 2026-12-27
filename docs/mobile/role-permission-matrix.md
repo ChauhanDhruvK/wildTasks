@@ -24,4 +24,4 @@ Test names abbreviate backend/tests/nativeAuth.test.js, backend/tests/auth.test.
 
 The protected layout requires an authenticated profile. Both resource routes recheck session presence. Users also checks the server-derived role before constructing a directory service. No role comes from a route parameter. The client cannot authorize a request independently. Native middleware requires HTTPS, an active service, a valid current bearer and no web cookie or Origin. Each request checks the current account, family and revocation epoch. A changed role, disabled identity or expired session invalidates access. Mobile hides business screens on background and waits for a refreshed profile on resume.
 
-Existing operations are documented in [OpenAPI](openapi.yaml). No HTTP contract, Sheet header, PostgreSQL migration, CORS setting or production policy changed.
+Existing operations are documented in [OpenAPI](openapi.yaml). Phase 06.1 changes authentication persistence only. The HTTP contract, business headers, CORS settings and production restrictions remain unchanged.

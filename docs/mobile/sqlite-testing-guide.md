@@ -21,7 +21,7 @@ npx expo-doctor
 npm run export
 ```
 
-The mobile tests use disposable files in the OS temporary folder and mocked device interfaces. No PostgreSQL or Sheets setup is necessary for them. The optional separate backend integration suite needs a disposable wildtasks_auth_test database using [the PostgreSQL guide](postgresql-setup-guide.md). Never point this suite at the development or business database.
+The mobile tests use disposable files and mocked devices. The backend authentication integration suite uses a Sheets double. No external database is required.
 
 ## Expo Go synthetic smoke test
 

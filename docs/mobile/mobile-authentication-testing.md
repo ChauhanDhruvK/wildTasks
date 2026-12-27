@@ -83,11 +83,11 @@ Paste the API address when read waits for input. Use a fresh terminal to return 
 5. Test Google cancellation, then sign in with a separate prelinked Google test account. Verify callback return and role. Unknown and disabled identities must fail. Check session renewal after ten minutes. Log out online, try Back and reopen Profile. Switch accounts and check previous data is absent.
 6. Optional Postman contract examples are in docs/postman/wildTasks-mobile-phase-04.postman_collection.json. They skip unless baseUrl is exactly https://127.0.0.1:5443/api and isolatedTest is yes. That fixture server is not started by the test suite for manual use. Use only a separately approved isolated service, a trusted certificate and ephemeral local test variables. Never save tokens or sync secrets. Callback is browser-only. Do not run the collection against live systems.
 
-## Phase 04.1 isolated staging configuration
+## Sheets isolated staging configuration
 
 The default preview stays available. When using Expo Go explicitly select `npx expo start --go --clear` after installing the development client. The new authentication process is separate from the existing HTTP health server. Use fresh terminal windows without inherited application variables, since process variables override env files.
 
-1. Install [PostgreSQL](postgresql-setup-guide.md), prepare [Mailpit](smtp-setup-guide.md) and a trusted HTTPS certificate for the API hostname. For host-only tests a local developer CA can issue a certificate with localhost and 127.0.0.1 names. Trust that CA explicitly on the testing client. For physical devices use a certificate accepted by the app and browser. Never turn off trust checks.
+1. Review [Sheets setup](auth-sheets-setup.md), prepare [Mailpit](smtp-setup-guide.md) and a trusted HTTPS certificate for the API hostname. For host-only tests a local developer CA can issue a certificate with localhost and 127.0.0.1 names. Trust that CA explicitly on the testing client. For physical devices use a certificate accepted by the app and browser. Never turn off trust checks.
 2. Obtain an authorized read-only test directory with the existing headers, a unique active regular member without a Google subject for password tests and a separate prelinked test Google account for OAuth. Use only a sandbox mailbox. A private service-account credential with Viewer access belongs outside the repository. The spreadsheet ID is the value between /d/ and /edit in its URL. Keep your ordinary backend/.env, wildTasks_TEST readwrite setting and live data unchanged.
 3. Create a separate ignored file in a fresh terminal. Use a password manager to generate a unique random session secret of at least 32 bytes encoded in base64. Use the existing sandbox browser client ID from Google Auth Platform. The two timeout values below are for browser sessions. The HTTPS frontend origin must be the exact approved test origin without a trailing slash.
 
@@ -97,7 +97,7 @@ git check-ignore .env.auth
 notepad .env.auth
 ```
 
-Save as All files so Windows does not append .txt. Replace placeholders and add the PostgreSQL and SMTP blocks from their setup guides. Do not set SPREADSHEET_ID or GOOGLE_APPLICATION_CREDENTIALS for staging.
+Save as All files so Windows does not append .txt. Replace placeholders and add the [Sheets](auth-sheets-setup.md) and SMTP blocks from their setup guides. Do not set SPREADSHEET_ID or GOOGLE_APPLICATION_CREDENTIALS for staging.
 
 ```dotenv
 NODE_ENV=staging
@@ -116,11 +116,11 @@ TLS_KEY_FILE=C:/private/api-key.pem
 MOBILE_AUTH_ENABLED=true
 ```
 
-4. For Google, add only the approved [broker settings](google-sign-in-setup.md). With Mailpit running and both adapter blocks populated, use the following commands. Run migration only on your intended isolated database. Stop on a failed check. Use the least-privileged runtime database role after migration.
+4. For Google, add only the approved [broker settings](google-sign-in-setup.md). With Mailpit running and both adapter blocks populated, use the following commands. Initialize only once with approval per the Sheets guide. Stop on a failed check.
 
 ```powershell
 node --env-file=.env.auth scripts/authInfrastructure.js check
-node --env-file=.env.auth scripts/authInfrastructure.js migrate
+node --env-file=.env.auth scripts/authInfrastructure.js ready
 node --env-file=.env.auth scripts/authInfrastructure.js smtp
 npm run auth:serve
 ```
@@ -139,4 +139,4 @@ npx expo run:android --device --no-bundler
 npx expo start --dev-client --localhost --clear
 ```
 
-Complete the device checklist above. Restart only the HTTPS backend after remembered login to verify PostgreSQL persistence. An unavailable service, missing adapter, expired credential or denied account must never unlock private screens. The isolated integration suite can be run without OAuth resources, SMTP provider, Google credentials or physical devices using the PostgreSQL guide.
+Complete the device checklist above. Restart only the HTTPS backend after remembered login to verify Sheets persistence. An unavailable service, missing adapter, expired credential or denied account must never unlock private screens. The isolated integration suite can be run without OAuth resources, SMTP provider, Google credentials or physical devices using npm run auth:integration from backend.

@@ -40,7 +40,7 @@ function createMobileService({ store, users, now = Date.now, deliver, google, re
       const key = 'code:' + purpose + ':' + user.userId;
       await tx.put(key, { email, digest: digest(code), version }, now() + 15 * minute);
       return true;
-    });
+    }, { forceWrite: true }); // Same Sheets round trips even for ineligible addresses.
     // Do not expose delivery outcomes or wait for SMTP only for existing accounts.
     if (send) void Promise.resolve().then(() => deliver({ email, purpose, code })).catch(() => console.error('Authentication email delivery failed.'));
   }

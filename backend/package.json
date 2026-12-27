@@ -11,10 +11,11 @@
     "auth:setup": "node scripts/authSetup.js",
     "db:check": "node scripts/checkDatabase.js",
     "db:repositories": "node scripts/checkRepositories.js",
-    "auth:check": "node scripts/authInfrastructure.js check",
-    "auth:migrate": "node scripts/authInfrastructure.js migrate",
-    "auth:smtp": "node scripts/authInfrastructure.js smtp",
-    "auth:integration": "node --test integration/postgres.js",
+    "auth:check": "node --env-file=.env.auth scripts/authInfrastructure.js check",
+    "auth:ready": "node --env-file=.env.auth scripts/authInfrastructure.js ready",
+    "auth:migrate": "node --env-file=.env.auth scripts/authInfrastructure.js migrate",
+    "auth:smtp": "node --env-file=.env.auth scripts/authInfrastructure.js smtp",
+    "auth:integration": "node --test integration/sheets.js",
     "auth:serve": "node --env-file=.env.auth server.js"
   },
   "dependencies": {
@@ -29,7 +30,6 @@
     "helmet": "^9.0.0",
     "memorystore": "^1.6.9",
     "nodemailer": "^11.4.0",
-    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

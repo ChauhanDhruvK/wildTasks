@@ -1,21 +1,18 @@
-// Explicit opt-in only. Never consume DATABASE_URL or the default application directory.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
-const { Pool } = require('pg');
-const { postgres, databaseOptions } = require('../database/auth/postgres');
+const { createStore } = require('../database/auth/sheets');
 const createService = require('../services/mobileAuth');
-
-const env = { NODE_ENV: 'test', DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, AUTH_DB_LOCAL_PLAIN: 'true' };
-const options = databaseOptions(env);
-assert.equal(options.database, 'wildtasks_auth_test');
-assert.equal(options.host, '127.0.0.1');
-const sql = new Pool(options);
-const store = postgres(env);
-const other = postgres(env);
+const fixtureSheet = require('./sheetFixture');
+const sheet = fixtureSheet();
+const keyBytes = randomBytes(32);
+let offset = 0;
+const open = () => createStore(sheet.provider, 'fixture', keyBytes, () => Date.now() + offset);
+const store = open();
+const other = open();
 const fresh = () => randomBytes(32).toString('hex');
 before(async () => { await store.migrate(); });
-after(async () => { await Promise.all([store.close(), other.close(), sql.end()]); });
+after(async () => { await Promise.all([store.close(), other.close()]); });
 
 function fixture() {
   const userId = randomUUID();
@@ -39,32 +36,32 @@ function fixture() {
   return { user, email, password, name, api, make, code, enroll };
 }
 
-test('connect and migrate idempotently from independent pools', async () => {
+test('connect and migrate idempotently from independent handles', async () => {
   await store.ping();
   await Promise.all([store.migrate(), other.migrate()]);
   await other.ready();
-  assert.equal((await sql.query('SELECT count(*) FROM wt_auth.migrations')).rows[0].count, '1');
+  assert.equal(sheet.requestsSeen.length, 1);
 });
 
-test('persist the identity and rotated session after closing the issuing pool', async () => {
+test('persist the identity and rotated session after closing the issuing handle', async () => {
   const { make, email, name, user, enroll, password } = fixture();
   await enroll();
-  const first = postgres(env);
+  const first = open();
   const login = await make(first).login({ email, password });
   const rotated = await make(first).refresh(login.refreshToken);
   await first.close();
   const restarted = make(other);
   assert.equal((await restarted.authenticate(rotated.accessToken)).userId, user.userId);
   assert.equal((await restarted.login({ email, password })).user.name, name);
-  const { rows } = await sql.query('SELECT encoded FROM wt_auth.credentials WHERE user_id=$1', [user.userId]);
-  assert.ok(rows[0].encoded.startsWith('$argon2id$') && !rows[0].encoded.includes(password));
-  const result = await sql.query('SELECT payload FROM wt_auth.sessions WHERE user_id=$1', [user.userId]);
-  for (const value of [login.refreshToken, rotated.refreshToken, rotated.accessToken]) {
-    assert.ok(!JSON.stringify(result.rows).includes(value));
+  const record = await other.transaction(tx => tx.get('password:' + user.userId));
+  assert.ok(record.encoded.startsWith('$argon2id$') && !record.encoded.includes(password));
+  const wire = JSON.stringify(sheet.requestsSeen);
+  for (const value of [email, record.encoded, password, login.refreshToken, rotated.refreshToken, rotated.accessToken]) {
+    assert.ok(!wire.includes(value));
   }
 });
 
-test('concurrent cross-pool rotation succeeds once and replay invalidates replacement', async () => {
+test('concurrent cross-handle rotation succeeds once and replay invalidates replacement', async () => {
   const { api, make, enroll } = fixture();
   const session = await enroll();
   const results = await Promise.allSettled([api.refresh(session.refreshToken), make(other).refresh(session.refreshToken)]);
@@ -83,17 +80,18 @@ test('rollback does not publish partial generation changes', async () => {
 });
 
 test('expired invitation and reset are rejected before cleanup', async () => {
-  const { user, api, email, password, name, code, enroll } = fixture();
+  const { api, email, password, name, code, enroll } = fixture();
   for (const purpose of ['register','reset']) {
     const value = await code(purpose);
-    await sql.query('UPDATE wt_auth.challenges SET expires_at=now() WHERE user_id=$1', [user.userId]);
+    offset = 16 * 60000;
     await assert.rejects(api.setPassword({ email, name, password, code: value }, purpose), { code: 'IDENTITY_REJECTED' });
+    offset = 0;
     if (purpose === 'register') await enroll();
   }
   await store.cleanup();
 });
 
-test('reset code is consumed once across processes and revokes previous sessions', async () => {
+test('reset code is consumed once across handles and revokes previous sessions', async () => {
   const { api, make, email, code, enroll } = fixture();
   const session = await enroll();
   const fields = { email, code: await code('reset'), password: fresh() };
@@ -102,17 +100,18 @@ test('reset code is consumed once across processes and revokes previous sessions
   await assert.rejects(api.refresh(session.refreshToken), { code: 'AUTH_REQUIRED' });
 });
 
-test('logout and expiry block access across pools', async () => {
-  const { api, user, make, email, password, enroll } = fixture();
+test('logout and expiry block access across handles', async () => {
+  const { api, make, email, password, enroll } = fixture();
   const old = await enroll();
   await make(other).logout(old.refreshToken);
   await assert.rejects(api.authenticate(old.accessToken), { code: 'AUTH_REQUIRED' });
   const next = await api.login({ email, password });
-  await sql.query('UPDATE wt_auth.sessions SET expires_at=now() WHERE user_id=$1', [user.userId]);
+  offset = 9 * 3600000;
   await assert.rejects(make(other).refresh(next.refreshToken), { code: 'AUTH_REQUIRED' });
+  offset = 0;
 });
 
-test('unique email blocks duplicate credentials, names remain literal SQL parameters', async () => {
+test('unique email blocks duplicate credentials, names remain literal encrypted data', async () => {
   const { name, user, enroll } = fixture();
   await enroll();
   const record = await store.transaction(tx => tx.get('password:' + user.userId));
@@ -120,18 +119,17 @@ test('unique email blocks duplicate credentials, names remain literal SQL parame
   await assert.rejects(store.transaction(tx => tx.put('password:' + randomUUID(), record)), { code: 'IDENTITY_REJECTED' });
 });
 
-test('durable request counters work across pools and expire', async () => {
+test('durable request counters work across handles and expire', async () => {
   const key = fresh();
   const results = await Promise.all(Array.from({ length: 10 }, (_, i) => (i % 2 ? store : other).limit(key, 3)));
   assert.equal(results.filter(Boolean).length, 3);
-  await sql.query('UPDATE wt_auth.limits SET expires_at=now() WHERE bucket=$1', [key]);
+  offset = 61000;
   assert.equal(await other.limit(key, 3), true);
+  offset = 0;
 });
 
 test('failed connection refuses authentication with sanitized error', async () => {
-  const bad = new URL(env.DATABASE_URL);
-  bad.port = '1';
-  const offline = postgres({ ...env, DATABASE_URL: bad.href });
+  const offline = createStore(async () => { throw new Error('private'); }, 'fixture', keyBytes);
   try { await assert.rejects(offline.ready(), { code: 'AUTH_UNAVAILABLE' }); }
   finally { await offline.close(); }
 });
@@ -178,11 +176,11 @@ test('HTTPS enrollment through configured infrastructure and authenticated TLS c
   t.after(() => smtp.close());
   const configValues = { ...config(), NODE_ENV: 'staging', FRONTEND_URL: 'https://example.invalid',
     GOOGLE_SHEETS_ACCESS_MODE: 'readonly' };
-  const settings = { ...env, MOBILE_AUTH_ENABLED: 'true', SMTP_HOST: '127.0.0.1',
+  const settings = { MOBILE_AUTH_ENABLED: 'true', SMTP_HOST: '127.0.0.1',
     SMTP_PORT: smtp.address().port, SMTP_SECURE: 'true', SMTP_USER: 'sandbox', SMTP_PASSWORD: smtpPassword,
     SMTP_FROM: 'test@example.invalid', SMTP_CA_FILE: ca };
-  await assert.rejects(infrastructure(configValues, { ...settings, SMTP_CA_FILE: '' }));
-  const mobileOptions = await infrastructure(configValues, settings);
+  await assert.rejects(infrastructure(configValues, { ...settings, SMTP_CA_FILE: '' }, open));
+  const mobileOptions = await infrastructure(configValues, settings, open);
   t.after(() => mobileOptions.close());
   const { user, email, password, name } = fixture();
   const repositories = { users: { getAll: async () => [user], getById: async id => id === user.userId ? user : null } };
@@ -224,20 +222,19 @@ test('fresh Node process can restore the issued session using only directory and
   const session = await enroll();
   const { spawnSync } = require('node:child_process');
   const child = spawnSync(process.execPath, ['-e', `
-    const { user, refreshToken } = JSON.parse(require('node:fs').readFileSync(0,'utf8'));
-    const db = require('./database/auth/postgres').postgres({
-      DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, AUTH_DB_LOCAL_PLAIN: 'true', NODE_ENV: 'test',
-    });
+    const { user, refreshToken, data, key } = JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+    const db = require('./database/auth/sheets').createStore(require('./integration/sheetFixture')(data).provider,
+      'fixture', Buffer.from(key, 'hex'));
     const auth = require('./services/mobileAuth')({ store: db, users: () => ({ getById: async id => id === user.userId ? user : null }) });
     auth.refresh(refreshToken).then(result => {
       if (result.user.userId !== user.userId) process.exitCode = 1;
     }).catch(() => { process.exitCode = 1; }).finally(() => db.close());
   `], { cwd: require('node:path').resolve(__dirname, '..'), timeout: 10000,
-    input: JSON.stringify({ user, refreshToken: session.refreshToken }), stdio: ['pipe', 'ignore', 'ignore'] });
+    input: JSON.stringify({ user, refreshToken: session.refreshToken, data: sheet.data, key: keyBytes.toString('hex') }), stdio: ['pipe', 'ignore', 'ignore'] });
   assert.equal(child.status, 0);
 });
 
-test('Google state and app-bound ticket cross pools and cannot be redeemed twice', async () => {
+test('Google state and app-bound ticket cross handles and cannot be redeemed twice', async () => {
   const { user } = fixture();
   user.googleSub = fresh();
   const secret = fresh();
@@ -258,4 +255,61 @@ test('Google state and app-bound ticket cross pools and cannot be redeemed twice
   const results = await Promise.allSettled([store,other].map(db => make(db).exchange({ ticket, secret })));
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
   assert.equal(results.find(r => r.reason).reason.code, 'IDENTITY_REJECTED');
+});
+
+test('wrong file and uninitialized store refuse access without writes', async () => {
+  const f = fixtureSheet();
+  const db = createStore(f.provider, 'fixture', keyBytes);
+  await assert.rejects(db.ready(), { code: 'AUTH_UNAVAILABLE' });
+  f.data.properties.title = 'other';
+  await assert.rejects(db.migrate(), { code: 'AUTH_UNAVAILABLE' });
+  assert.equal(f.requestsSeen.length, 0);
+});
+
+test('wrong key, edited ciphertext and missing version cannot reset existing data', async () => {
+  const f = fixtureSheet();
+  const db = createStore(f.provider, 'fixture', keyBytes);
+  await db.migrate();
+  await assert.rejects(createStore(f.provider, 'fixture', randomBytes(32)).migrate(), { code: 'AUTH_UNAVAILABLE' });
+  const cell = f.data.sheets[1].data[0].rowData[0].values[0].userEnteredValue;
+  cell.stringValue = (cell.stringValue.startsWith('A') ? 'B' : 'A') + cell.stringValue.slice(1);
+  await assert.rejects(db.migrate(), { code: 'AUTH_UNAVAILABLE' });
+  f.data.namedRanges = [];
+  await assert.rejects(db.migrate(), { code: 'AUTH_UNAVAILABLE' });
+  assert.equal(f.requestsSeen.length, 1);
+});
+
+test('stale revision fails without retries or partial updates', async () => {
+  const f = fixtureSheet();
+  const db = createStore(f.provider, 'fixture', keyBytes);
+  await db.migrate();
+  await assert.rejects(db.transaction(tx => {
+    f.data.namedRanges[0].namedRangeId = randomUUID();
+    tx.put('epoch:fictional', 12);
+  }), { code: 'AUTH_UNAVAILABLE' });
+  assert.equal(f.requestsSeen.length, 2);
+  assert.equal(await db.transaction(tx => tx.get('epoch:fictional')), undefined);
+});
+
+test('chunked data survives restart, oversize changes fail before write', async () => {
+  const f = fixtureSheet();
+  const db = createStore(f.provider, 'fixture', keyBytes);
+  await db.migrate();
+  const value = fresh().repeat(800);
+  await db.transaction(tx => tx.put('state:fixture', value, Date.now() + 60000));
+  assert.ok(f.data.sheets[1].data[0].rowData.length > 1);
+  await assert.rejects(db.transaction(tx => tx.put('state:fixture', value.repeat(20), Date.now() + 60000)),
+    { code: 'AUTH_UNAVAILABLE' });
+  assert.equal(await db.transaction(tx => tx.get('state:fixture')), value);
+  assert.equal(f.requestsSeen.length, 2);
+});
+
+test('ineligible and eligible invitation requests each publish once, code stays private', async () => {
+  const { api, code } = fixture();
+  const before = sheet.requestsSeen.length;
+  await api.requestCode('unlisted@example.invalid', 'register');
+  assert.equal(sheet.requestsSeen.length, before + 1);
+  const value = await code('register');
+  assert.equal(sheet.requestsSeen.length, before + 2);
+  assert.ok(!JSON.stringify(sheet.requestsSeen).includes(value));
 });

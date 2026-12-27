@@ -1,8 +1,8 @@
 # Mobile session security design
 
-## Phase 04.1 approved scope
+## Sheets staging storage
 
-PostgreSQL stores authentication records only. Google Sheets remains the authoritative directory and business database. SMTP delivery is backend-only. Use isolated infrastructure and protect backup encryption keys separately. No hosted resource was provisioned.
+[Setup and cutover](auth-sheets-setup.md) supersede Phase 04.1 persistence. The existing users directory controls membership. SMTP stays backend-only.
 
 ## Trust boundaries
 
@@ -14,11 +14,11 @@ Use opaque random credentials so the server can immediately invalidate access. K
 
 ## Adapter contract and lifetimes
 
-The pg pool supports eight concurrent connections per process, timeouts and serializable transactions. Bound parameters carry all input. The checksum ledger serializes explicit migration runs. Only transactions aborted by PostgreSQL for serialization conflict or deadlock are retried, at most four retries. No uncertain commit, network call, delivery or Sheets operation is replayed. Indexed expiration is enforced on reads, with ten-minute background cleanup. Server and database clocks must be synchronized.
+One staging process serializes reads and changes to an encrypted snapshot. Each transaction fetches the current image, authenticates it, drops expired entries and publishes changes only after a successful callback. A batch replaces the revision named range and the bounded cell range together. A stale ID is expected to reject the batch. Never replay an uncertain write. The guard needs real API verification and cannot provide distributed isolation. Keep the server clock synchronized. Cleanup runs every ten minutes.
 
-The wt_auth schema contains identities (directory UUID and revocation generation), credentials (unique email and password metadata), sessions (family and identity snapshot), access_tokens and refresh_tokens (digest references cascading on family deletion), challenges (one register or reset row per identity and purpose), oauth (one-use state or ticket) and limits (shared request counters). migrations records applied SQL checksums. The Google subject and access role originate only from Sheets. The session snapshot is compared with the active directory on protected requests. The short-lived server-side PKCE verifier must remain available for code exchange, so restrict database, log and backup access.
+The encrypted map holds directory UUID generations, password metadata, session families, access and refresh digests, challenges, OAuth state and tickets, and limit counters. PKCE verifiers must be recoverable for code exchange and stay inside the encrypted envelope. Invitation and recovery requests publish even when ineligible to avoid a missing network round trip revealing membership.
 
-Rate limiting combines an in-process IP limit with atomic PostgreSQL windows keyed by HMAC of operation and IP or normalized email. All participating instances must share the same strong SESSION_SECRET. Default maximum is 15 per minute, with three requests per minute per address for each mail operation. Failure to reach the limiter fails closed. Rotate secrets with care as counters change namespace. Do not enable reverse proxy trust without an explicit proxy design.
+Rate limiting combines an in-process IP limit with encrypted Sheets counters keyed by HMAC of operation and IP or normalized email. Use one strong stable SESSION_SECRET on the single server. Default maximum is 15 per minute, with three requests per minute per address for each mail operation. Failure to reach the limiter fails closed. Rotate secrets with care as counters change namespace. Do not enable reverse proxy trust without an explicit proxy design.
 
 - Password entries use the immutable account ID, normalized email, enrolled name, acknowledgement timestamp and Argon2id hash (64 MiB, three passes, parallelism one). Unknown identities also perform password verification. A new 256-bit mailbox code replaces the last for that purpose, expires in 15 minutes and is consumed atomically. Store only its SHA-256 digest. Registration and reset advance the account generation and revoke the web session version.
 - Each sign-in creates an independent family lasting eight hours or 30 days with Remember me. A 256-bit access credential expires after at most ten minutes. Refresh rotates both credentials. Store digests, retain spent refresh references until family expiry and invalidate the family on replay. Logout removes the family. An offline logout drops local access but cannot guarantee remote invalidation. A failed SecureStore deletion requires device cleanup and server revocation.

@@ -1,3 +1,10 @@
+# PostgreSQL setup retired
+
+The current backend uses [encrypted test Sheets storage](auth-sheets-setup.md). Earlier instructions apply only to historical revisions. Do not run legacy migrations. Retain old databases securely until the owner approves a separate retention or deletion plan.
+
+<details>
+<summary>Historical reference through commit 4640bc5 only. Do not run on current main.</summary>
+
 # Authentication PostgreSQL setup
 
 The application keeps all directory, role, project, task and observation data in Sheets. PostgreSQL stores only authentication records. Use PostgreSQL 17 or another supported release. Keep this database private. Never reuse web production data or point integration tests at staging.
@@ -55,3 +62,5 @@ try { npm run auth:integration } finally {
 After separate owner approval, use a dedicated isolated Neon or Supabase project. From its Connect dialog obtain the direct PostgreSQL host, port, database, role and password. Use the direct endpoint for migrations. Use the direct or session endpoint for this pool. Build the URL from those values without provider query options. The adapter enforces TLS internally. Use the official provider CA file when necessary. Do not disable verification. Limit ingress to the backend, encrypt backups, test recovery and keep credentials in the server secret manager.
 
 Use an owner role only for migrations. For a separate restricted runtime role created by the operator, grant CONNECT on the chosen database, USAGE on wt_auth, SELECT on wt_auth.migrations and SELECT, INSERT, UPDATE, DELETE on the eight application tables. Grant no schema creation, service administration or migration writes. Replace DATABASE_URL with the runtime role before serving. The pool uses up to eight connections per process. Budget connections across instances. Production startup is still blocked.
+
+</details>

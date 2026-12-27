@@ -1,6 +1,6 @@
 # Mobile SQLite design · Phase 05
 
-Google Sheets remains authoritative for business records. PostgreSQL remains authentication-only. There is no request, server mutation or background job in this layer. The business endpoints still require server authorization. No authenticated mobile business feed is wired up here.
+Google Sheets remains authoritative for business records. Authentication records stay server-side in encrypted test Sheets storage. There is no request, server mutation or background job in this layer. The business endpoints still require server authorization. No authenticated mobile business feed is wired up here.
 
 ## Entry and lifetime
 
